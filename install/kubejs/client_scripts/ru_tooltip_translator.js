@@ -14,11 +14,41 @@
 // их можно достать офлайн и добавить в словарь.
 // ===========================================================================
 
-var Component = null
+// Фабрика компонентов. Не затеняем KubeJS-глобальный Component;
+// сырой класс держим отдельно как запасной путь.
+var ComponentCls = null
 try {
-  Component = Java.loadClass('net.minecraft.network.chat.Component')
+  ComponentCls = Java.loadClass('net.minecraft.network.chat.Component')
 } catch (e) {
-  Component = null
+  ComponentCls = null
+}
+
+// Создать компонент-литерал. Возвращает null, если ни один путь не сработал.
+function literalNode(ru) {
+  try {
+    if (typeof Component !== 'undefined' && Component && Component.literal) {
+      var c = Component.literal(ru)
+      if (c !== null && c !== undefined) return c
+    }
+  } catch (e) { /* пробуем сырой класс */ }
+  try {
+    if (ComponentCls !== null) {
+      var c2 = ComponentCls.literal(ru)
+      if (c2 !== null && c2 !== undefined) return c2
+    }
+  } catch (e) { /* нет */ }
+  return null
+}
+
+function withStyle(node, style) {
+  if (node === null) return null
+  try { node.setStyle(style) } catch (e) { /* оставляем без стиля */ }
+  return node
+}
+
+function componentAvailable() {
+  try { if (typeof Component !== 'undefined' && Component && Component.literal) return true } catch (e) {}
+  return ComponentCls !== null
 }
 
 var RU_SEEN = {}
@@ -62,22 +92,20 @@ function report(text) {
   console.info('[RU-TT] ' + text)
 }
 
-// Переводит один компонент. Возвращает новый компонент или null,
-// если переводить нечего.
+// Переводит один компонент. Возвращает объект { node, translated, matched }:
+//   node      — новый компонент (или null, если возвращать нечего)
+//   translated — была ли реально выполнена замена (целиком или в кусочках)
+//   matched    — есть ли перевод в словаре (даже если компонент не создать)
+// Сам по себе НИЧЕГО не пишет в лог: о решении пишет вызывающий код.
 function translateComponent(c) {
   var s = c.getString()
   var ru = ruOf(s)
-  if (ru !== null) {
-    if (Component === null) return null
-    try {
-      return Component.literal(ru).setStyle(c.getStyle())
-    } catch (e) {
-      try {
-        return Component.literal(ru)
-      } catch (e2) {
-        return null
-      }
-    }
+  var can = componentAvailable()
+
+  // Целиком переводится?
+  if (ru !== null && can) {
+    var node = withStyle(literalNode(ru), c.getStyle())
+    if (node !== null) return { node: node, translated: true, matched: true }
   }
 
   // строка могла быть собрана из кусочков (siblings)
@@ -95,24 +123,28 @@ function translateComponent(c) {
       count = 0
     }
   }
-  if (count > 0) {
+  var translatedSibling = false
+  if (count > 0 && can) {
     for (var j = 0; j < count; j++) {
       var sc = sibs.get(j)
       if (sc === null || sc === undefined) continue
       var ss = sc.getString()
       var sru = ruOf(ss)
-      if (sru !== null && Component !== null) {
-        try {
-          sibs.set(j, Component.literal(sru).setStyle(sc.getStyle()))
-        } catch (e) {
-          /* оставляем как есть */
+      if (sru !== null) {
+        var snode = withStyle(literalNode(sru), sc.getStyle())
+        if (snode !== null) {
+          try { sibs.set(j, snode); translatedSibling = true } catch (e) { /* оставляем как есть */ }
         }
-      } else if (looksEnglish(ss)) {
-        report(ss)
       }
     }
   }
-  return null
+
+  return {
+    node: null,
+    translated: translatedSibling,
+    matched: ru !== null || translatedSibling,
+    fullMatched: ru !== null
+  }
 }
 
 ItemEvents.tooltip(function (event) {
@@ -120,12 +152,14 @@ ItemEvents.tooltip(function (event) {
     try {
       for (var i = 0; i < lines.size(); i++) {
         var c = lines.get(i)
-        var nu = translateComponent(c)
-        if (nu !== null) {
-          lines.set(i, nu)
-        } else {
+        var res = translateComponent(c)
+        if (res.node !== null) {
+          lines.set(i, res.node)
+        }
+        // Пишем в лог только реально непереведённые строки.
+        if (!res.matched && !res.translated) {
           var s = c.getString()
-          if (looksEnglish(s)) report(s)
+          if (looksEnglish(s) && ruOf(s) === null) report(s)
         }
       }
     } catch (e) {
@@ -1949,8 +1983,8 @@ var RU_DICT = {
 "Daytime Stars": "Дневные звёзды",
 "Dead Sea": "Мёртвое море",
 "Deal 20 or more damage to something with a single pebble...!?": "Нанесите 20 или больше урона чему-нибудь одним камешком...!?",
-"Deals 1.5x damage to Rotspawn.": "Наносит в 1,5 раза больше урона Порождениям гнили.",
-"Deals 1.5x damage to non-boss Undergarden mobs.": "Наносит в 1,5 раза больше урона мобам Undergarden, кроме боссов.",
+"Deals 1.5x damage to Rotspawn.": "Наносит в 1.5 раза больше урона Порождениям гнили.",
+"Deals 1.5x damage to non-boss Undergarden mobs.": "Наносит в 1.5 раза больше урона мобам Undergarden, кроме боссов.",
 "Death Gloomps": "Глюмпы смерти",
 "Death Protection": "Защита от смерти",
 "Debuff Remover": "Снятие дебаффов",
@@ -2515,7 +2549,7 @@ var RU_DICT = {
 "Exact Level": "Точный уровень",
 "Exact count number colour": "Цвет числа точного количества",
 "Example entry": "Пример записи",
-"Example: 100 means a spell costing 50 mana requires 5,000 LP": "Пример: 100 означает, что заклинание стоимостью 50 маны требует 5,000 LP",
+"Example: 100 means a spell costing 50 mana requires 5,000 LP": "Пример: 100 означает, что заклинание стоимостью 50 маны требует 5 000 LP",
 "Example: 2.0 doubles all durability values": "Пример: 2.0 удваивает все значения прочности",
 "Example: 60 means the attacker must be more than 60 degrees off-center (roughly to your side or behind). Lower values trigger more easily. 180 effectively disables the effect.": "Пример: 60 означает, что атакующий должен находиться более чем в 60 градусах от центра (примерно сбоку или сзади). Меньшие значения срабатывают легче. 180 фактически отключает эффект.",
 "Exception while serializing choice list": "Исключение при сериализации списка вариантов",
@@ -4077,7 +4111,7 @@ var RU_DICT = {
 "Mind Fog": "Туман разума",
 "Miner's Key": "Ключ шахтёра",
 "Miner's Secrets": "Секреты шахтёра",
-"Miner's Secrets II": "Секреты шахтёра 2",
+"Miner's Secrets II": "Секреты шахтёра II",
 "Miner's Secrets III": "Секреты шахтёра III",
 "Miner's Secrets L": "Секреты шахтёра L",
 "Miner's Secrets XL": "Секреты шахтёра XL",
@@ -5991,7 +6025,7 @@ var RU_DICT = {
 "Stop the daylight burn handler from rebuilding its entity tag key for every living entity every tick.": "Не даёт обработчику горения на дневном свету пересоздавать ключ тега сущности для каждого живого существа каждый тик.",
 "Stop the entity tracker allocating a SectionPos for every tracked entity every tick.": "Не позволяет трекеру сущностей выделять SectionPos для каждой отслеживаемой сущности каждый тик.",
 "Stop the entity tracker allocating a movement vector for entities that did not move.": "Не позволяет трекеру сущностей выделять вектор движения для сущностей, которые не двигались.",
-"Stop the mod's twenty eight mobs from resizing themselves once per tick for no reason. Their hitbox only ever changes with baby state, which the game already refreshes on its own.": "Не позволяет 28 мобам из мода без всякой причины менять свой размер каждый тик. Их хитбокс меняется только со стадией детёныша, которую игра и так обновляет сама.",
+"Stop the mod's twenty eight mobs from resizing themselves once per tick for no reason. Their hitbox only ever changes with baby state, which the game already refreshes on its own.": "Не позволяет двадцати восьми мобам из мода без всякой причины менять свой размер каждый тик. Их хитбокс меняется только со стадией детёныша, которую игра и так обновляет сама.",
 "Stop wall lanterns broadcasting a sway packet every tick for entities that are not moving.": "Не позволяет настенным фонарям каждый тик рассылать пакет покачивания для неподвижных сущностей.",
 "Stops boats breaking into planks when you ride them off a drop.": "Не даёт лодкам разбиваться на доски, когда вы съезжаете на них с высоты.",
 "Storage Bus": "Шина хранения",
@@ -7010,7 +7044,7 @@ var RU_DICT = {
 "Warp Index": "Индекс деформации",
 "Warp Indexes": "Индексы деформации",
 "Warp Nexus": "Варп-Нексус",
-"Warp Nexus inside Nexus Towers are situated on-top of Source Leylines so they don't require any source to operate. Once moved, a Warp Nexus requires 1,000 source per teleport.": "Варп-Нексусы внутри Башен Нексус расположены прямо на Лейлиниях источника, поэтому для работы им не требуется источник. После перемещения Варп-Нексусу требуется 1,000 источника за телепортацию.",
+"Warp Nexus inside Nexus Towers are situated on-top of Source Leylines so they don't require any source to operate. Once moved, a Warp Nexus requires 1,000 source per teleport.": "Варп-Нексусы внутри Башен Нексус расположены прямо на Лейлиниях источника, поэтому для работы им не требуется источник. После перемещения Варп-Нексусу требуется 1 000 источника за телепортацию.",
 "Warp Portal": "Варп-портал",
 "Warp Portals": "Варп-порталы",
 "Warp Scroll": "Свиток перемещения",
@@ -7748,7 +7782,7 @@ var RU_DICT = {
 "§7Grants immunity to §8Slowness §7and §2Nausea": "§7Даёт иммунитет к §8Замедлению §7и §2Тошноте",
 "§7Grants the holder a §cPiece Of Love§7 upon waking": "§7Даёт владельцу §cЧастицу любви§7 при пробуждении",
 "§7Grants the holder and any attacker §ehigh knockback §7when the holder is hit": "§7Даёт владельцу и любому нападающему §eсильное отбрасывание §7при попадании по владельцу",
-"§7Grants the §bFreedom §7effect to the holder": "§7Даёт владельцу эффект §bСвободы",
+"§7Grants the §bFreedom §7effect to the holder": "§7Даёт владельцу эффект §bСвободы§7",
 "§7Incoming damage to the holder is §5inverted§7, except when damage would exceed the holder's §cmaximum health": "§7Входящий урон по владельцу §5инвертируется§7, кроме случаев, когда урон превышает §cмаксимальное здоровье владельца",
 "§7Lava will not be placed higher than the point of impact": "§7Лава не будет появляться выше точки попадания",
 "§7On critical hit, roll a die. Higher rolls grant stronger §abuffs §7or §cdebuffs§7 to the holder": "§7При критическом ударе бросьте кубик. Чем выше результат, тем сильнее §aбаффы §7или §cдебаффы§7 у владельца",
@@ -7764,7 +7798,7 @@ var RU_DICT = {
 "§7Villagers run from the holder, but drop §6extra loot": "§7Жители убегают от владельца, но дают §6дополнительную добычу",
 "§7Water will not be placed higher than the point of impact": "§7Вода не будет установлена выше точки попадания",
 "§7When an entity is hit:": "§7Когда существо получает удар:",
-"§7While equipped, the TV §enotifies §7the holder when shows air. During airtime, right-click with the item in hand to start playback. While watching, the holder gains the §bHappy §7effect": "§7При экипировке телевизор §eуведомляет §7владельца о начале трансляции. Во время трансляции щёлкните правой кнопкой мыши с предметом в руке, чтобы начать просмотр. Пока владелец смотрит, он получает эффект §bСчастья",
+"§7While equipped, the TV §enotifies §7the holder when shows air. During airtime, right-click with the item in hand to start playback. While watching, the holder gains the §bHappy §7effect": "§7При экипировке телевизор §eуведомляет §7владельца о начале трансляции. Во время трансляции щёлкните правой кнопкой мыши с предметом в руке, чтобы начать просмотр. Пока владелец смотрит, он получает эффект §bСчастья§7",
 "§7[Can be one-handed]": "§7[Можно держать одной рукой]",
 "§7[Can be shot one-handed]": "§7[Можно стрелять одной рукой]",
 "§7§o\"The old texts warn: 'Let none take up this steel lightly, for it shall wound the weak of heart and reward only those who persist through agony.'\"": "§7§o\"Древние тексты предупреждают: „Пусть никто не берётся за эту сталь легкомысленно, ибо она ранит слабых духом и вознаграждает лишь тех, кто стойко проходит через муки“.»",
@@ -8069,7 +8103,7 @@ var RU_DICT = {
 "§o§8Increases your invulnerability frames to 30 ticks. (Including §4§lApollyon§r§8§o's machine gun bow)": "§o§8Повышает ваши кадры неуязвимости до 30 тиков. (Включая пулемётный лук §4§lApollyon§r§8§o)",
 "§o§8This includes items that cannot be removed, such as The Ring of Seven Curses.": "§o§8Сюда входят предметы, которые нельзя снять, например Кольцо семи проклятий.",
 "§o§8You are immune to all negative effects, you ignore forced healing reductions and can fly freely like the §4§lCreator§r§8§o. (Ignores the no-fly zones of §cApostles§8 and §4§lApollyon§r§8§o.)": "§o§8У вас иммунитет ко всем негативным эффектам, вы игнорируете принудительное снижение исцеления и можете свободно летать, как §4§lCreator§r§8§o. (Игнорирует зоны, где полёт запрещён, у §cApostles§8 и §4§lApollyon§r§8§o.)",
-"§o§8You are immune to §r§5Magic§o§8, §r§cFire§o§8, §r§7Cramming§o§8, §r§9Drowning§8, §4Lava§8, §6Explosion§8, §bFalling§8§o, §r§2Cactus§o§8, §r§eLightning§o§8, §r§aKinetic Energy§o§8, §r§3Freezing §o§8and §r§0Suffocation§8§o damages.": "§o§8У вас иммунитет к урону от §r§5магии§o§8, §r§cогня§o§8, §r§7давки§o§8, §r§9утопления§8, §4лавы§8, §6взрыва§8, §bпадения§8§o, §r§2кактуса§o§8, §r§eмолнии§o§8, §r§aкинетической энергии§o§8 и §r§0удушья§8§o.",
+"§o§8You are immune to §r§5Magic§o§8, §r§cFire§o§8, §r§7Cramming§o§8, §r§9Drowning§8, §4Lava§8, §6Explosion§8, §bFalling§8§o, §r§2Cactus§o§8, §r§eLightning§o§8, §r§aKinetic Energy§o§8, §r§3Freezing §o§8and §r§0Suffocation§8§o damages.": "§o§8У вас иммунитет к урону от §r§5магии§o§8, §r§cогня§o§8, §r§7давки§o§8, §r§9утопления§8, §4лавы§8, §6взрыва§8, §bпадения§8§o, §r§2кактуса§o§8, §r§eмолнии§o§8, §r§aкинетической энергии§o§8, §r§3заморозки§o§8 и §r§0удушья§8§o.",
 "§o§8You cast spells 8 times faster than regular.": "§o§8Вы произносите заклинания в 8 раз быстрее обычного.",
 "§o§8You have a 85% chance to deny §l§0Death§r§o§8.": "§o§8У вас есть 85% шанс избежать §l§0смерти§r§o§8.",
 "§o§8You will have 15% Damage Reduction in the §2Overworld§8 and 30% Damage Reduction in the §4Nether§8.": "§o§8Вы получите 15% снижения урона в §2Верхнем мире§8 и 30% снижения урона в §4Пустоте§8.",
@@ -8356,8 +8390,6 @@ var RU_DICT = {
 "§cDisabled Block. Dont use it!§r": "§cОтключённый блок. Не используйте его!§r",
 "§8Used in Smithing table. Tanks 10 durability damage for you. Stacks!": "§8Используется в кузнечном столе. Поглощает 10 ед. урона по прочности вместо вас. Складывается!",
 "§8Used in Smithing table. +0.5 attack damage per stone, up to +10.": "§8Используется в кузнечном столе. +0.5 урона при атаке за каждый камень, максимум +10.",
-" + concept + ": " + concept + , ",
-" + tag + ": " + tag + , ",
 " items, ": " предметов, ",
 " with modifiers": " с модификаторами",
 "dump_gear error x": "dump_gear ошибка x",
@@ -8518,7 +8550,7 @@ var RU_DICT = {
 "Calamitous": "Пагубный",
 "20.0 Koboleton HP": "20.0 HP Коболетона",
 "§7Can throw a Spear of Instrumentality in front of you.": "§7Позволяет метнуть перед собой Копьё инструментальности.",
-"§7Shoots a bunch of §9Withered Arrows §7in front of you": "§7Выпускает перед собой несколько §9Иссохших стрел",
+"§7Shoots a bunch of §9Withered Arrows §7in front of you": "§7Выпускает перед собой несколько §9Иссохших стрел §7",
 "§eNetherite Lostsword": "§eНезеритовый Затерянный меч",
 "§b[Prismatic Touch]": "§b[Призматическое касание]",
 "§bPrismatic Axe": "§bПризматический топор",
@@ -8529,7 +8561,7 @@ var RU_DICT = {
 "Emerald Pike": "Изумрудная пика",
 "§7When falling, gains §9Levitating I.": "§7При падении получает §9Левитацию I.",
 "§7§o\"The waters hold you above… though their weight lingers below.\"": "§7§o\"Воды держат тебя наверху… хотя их тяжесть остаётся внизу.\"",
-"§7Reduces §9fall damage §7by §9half§7.": "§7Снижает §9урон от падения §7наполовину§7.",
+"§7Reduces §9fall damage §7by §9half§7.": "§7Снижает §9урон от падения §7§9наполовину§7.",
 "§7If you are below §950% HP §7, applies §9Resistance II (15 seconds).": "§7Если у вас меньше §950% HP§7, накладывает §9Сопротивление II (15 секунд).",
 "§dVoidcall Ward": "§dОберег зова Пустоты",
 "§4Kills: §60": "§4Убийства: §60",
@@ -8540,7 +8572,7 @@ var RU_DICT = {
 "§7impact and set them on fire.": "§7попадании и поджигает их.",
 "The Key Of Doom": "Ключ Погибели",
 "§4Cocoon Of Blood": "§4Кокон Крови",
-"§7Inflit §8Amaterasu §7randomly": "§7Случайно накладывает §8Аматэрасу",
+"§7Inflit §8Amaterasu §7randomly": "§7Случайно накладывает §8Аматэрасу§7",
 "Ninni — Fusion": "Нинни — Слияние",
 "§9Helionite Ingot": "§9Слиток гелионита",
 "§bIndomita Furia": "§bНеукротимая ярость",
@@ -8694,7 +8726,7 @@ var RU_DICT = {
 "§eElvenite Bell": "§eЭльвенитовый колокол",
 "§7Inflict §9Fire §7(10 seconds)": "§7Накладывает §9Огонь §7(10 секунд)",
 "§bCharm Of The Sea": "§bАмулет моря",
-"§7Grants you the §9Fire Resistance §7effect": "§7Дарует вам эффект §9Огнестойкости",
+"§7Grants you the §9Fire Resistance §7effect": "§7Дарует вам эффект §9Огнестойкости§7",
 "§7§oBlessed by the ancients, its chitinous shell absorbs the most brutal impacts.": "§7§oБлагословлённая древними, её хитиновая оболочка поглощает самые жестокие удары.",
 "§9+1 Speed": "§9+1 к скорости",
 "§7Prism Of Realms": "§7Призма миров",
@@ -8723,7 +8755,7 @@ var RU_DICT = {
 "§9+1 Armor": "§9+1 к броне",
 "§6Cinder Hand": "§6Пепельная рука",
 "§7Applies §9Strenght I (0.5 seconds) §7to the wearer.": "§7Накладывает §9Силу I (0.5 секунды) §7на носителя.",
-"§7Grants you the §9Glowing §7effect": "§7Дарует вам §9свечение",
+"§7Grants you the §9Glowing §7effect": "§7Дарует вам §9свечение§7",
 "§7When a villager  is hit:": "§7Когда житель получает удар:",
 "§7Builds up §9Frosted energy §7on the target.": "§7Накапливает §9морозную энергию §7на цели.",
 "§7Water will bless you with positive effects.": "§7Вода дарует вам положительные эффекты.",
@@ -8737,7 +8769,7 @@ var RU_DICT = {
 "§9+2Block Reach!": "§9+2 к охвату блоков!",
 "§7Allows you to §9Stun §7enemies randomly, but very rarely §9(3% chance)": "§7Позволяет §9оглушать §7врагов случайным образом, но очень редко §9(шанс 3%)",
 "§7When worn:": "§7Когда надето:",
-"§7Gains a blessing from the sea granting you a permanent §9Dolphin Grace §7and §9Conduit Power §7effect": "§7Получает благословение моря, даруя вам постоянные эффекты §9Дельфинья грация §7и §9Сила проводника",
+"§7Gains a blessing from the sea granting you a permanent §9Dolphin Grace §7and §9Conduit Power §7effect": "§7Получает благословение моря, даруя вам постоянные эффекты §9Дельфинья грация §7и §9Сила проводника§7",
 "§7§oIt will make you shine even in the darkness": "§7§oВы будете сиять даже в темноте",
 "§9 +Increased damage dealt equal to 1/4 of your saturation": "§9 +Повышенный наносимый урон, равный 1/4 вашего насыщения",
 "§9 +1 Increased reach": "§9 +1 к дальности взаимодействия",
@@ -8786,7 +8818,7 @@ var RU_DICT = {
 "§eAncient Builder's Charm": "§eТалисман древнего строителя",
 "§eZoranth's Hand": "§eДлань Зоранта",
 "§9Lowers §7your §9Armor §7by §9100%": "§9Снижает §7вашу §9броню §7на §9100%",
-"§7Gains a blessing from the sea granting you the §9Dolphin Grace §7and §9Conduit Power §7effects": "§7Получает благословение моря, дарующее вам эффекты §9Грация дельфина §7и §9Сила проводника",
+"§7Gains a blessing from the sea granting you the §9Dolphin Grace §7and §9Conduit Power §7effects": "§7Получает благословение моря, дарующее вам эффекты §9Грация дельфина §7и §9Сила проводника§7",
 "§9 +33% Damage dealt to enemies on fire": "§9 +33% урона по горящим врагам",
 "Poison Resistance (08:00)": "Сопротивление яду (08:00)",
 "Shadowflame Sash": "Пояс теневого воспламенения",
@@ -8862,7 +8894,7 @@ var RU_DICT = {
 "Splash Potion of Poison Resistance": "Взрывное зелье сопротивления яду",
 "§2Level 1": "§2Уровень 1",
 "Realmwarden Theme - The Only Edict": "Тема Стража просторов - Единственный эдикт",
-"§7Grants you the §Night Vision §7effect": "§7Дарует вам эффект §Ночное зрение",
+"§7Grants you the §Night Vision §7effect": "§7Дарует вам эффект §Ночное зрение§7",
 "§7But each strike inflicted can restore +1 heart.": "§7Но каждый нанесённый удар может восстановить +1 сердце.",
 "§9+0.5 Jump height": "§9+0.5 к высоте прыжка",
 "§7Nether ->Unleashes a wave of flames around the player.": "§7Пустота ->Высвобождает волну пламени вокруг игрока.",
@@ -9050,7 +9082,198 @@ var RU_DICT = {
 "💧 §8|§6 30§r 💧§6 - (0.0§r 💧§6 * level) = §230.0§r 💧": "💧 §8|§6 30§r 💧§6 - (0.0§r 💧§6 * уровень) = §230.0§r 💧",
 "📐 §8|§6 3.0§r 🟫§6 + (1.0§r 🟫§6 * level) = §24.0§r 🟫 | ᴍɪɴ 3.0 | ᴍᴀx 50.0": "△ §8|§6 3.0§r ■§6 + (1.0§r ■§6 * уровень) = §24.0§r ■ | мин 3.0 | макс 50.0",
 "🗡 §8|§6 5.0§r ❤§6 + (1.0§r ❤§6 * level) = §26.0§r ❤": "🗡 §8|§6 5.0§r ❤§6 + (1.0§r ❤§6 * уровень) = §26.0§r ❤",
-"🪄 §8|§6 0s - (0.0s * level) = §20.05s": "🪄 §8|§6 0с - (0.0с * уровень) = §20.05с"
+"🪄 §8|§6 0s - (0.0s * level) = §20.05s": "🪄 §8|§6 0с - (0.0с * уровень) = §20.05с",
+"Savior": "Спаситель",
+"Lightning": "Молния",
+"LudoCrypt - Daze": "LudoCrypt — Дейз",
+"LudoCrypt - Thime": "LudoCrypt — Тайм",
+"AOCAWOL - Pixie Club": "AOCAWOL — «Клуб фей»",
+"NoRestForWicked - Gladius ad Gladium": "NoRestForWicked — Меч к мечу",
+"Barrel": "Бочонок",
+"Chest": "Сундук",
+"  6 Spell Slots, +50 Max Mana": "  6 слотов заклинаний, +50 к максимальной мане",
+"  Place in Blood Altar with 5,000 LP": "  Положите в Алтарь Крови, имея 5 000 LP",
+"  • 50 LP per mana point": "  • 50 LP за единицу маны",
+"  • Base: +30% spell & summon damage": "  • База: +30% урона от заклинаний и призывов",
+"  • Current boost: +30%": "  • Текущее усиление: +30%",
+"  • Scales up to +50% (at 4096 demon will)": "  • Растёт до +50% (при 4096 демонической воли)",
+"§7Grants the holder §eSpeed III§7, but also grants entities that harm the holder §eSpeed III": "§7Даёт владельцу §eСкорость III§7, а также даёт §eСкорость III§7 тем, кто вредит владельцу",
+"§7Sets undead mobs within §e10 §7blocks on fire": "§7Поджигает нежить в радиусе §e10 §7блоков",
+"Might accessory, and only your best one works fully": "Мощный аксессуар: полностью работает только лучший из ваших.",
+"§3Frostbite": "§3Морозный укус",
+"§6Midas Touch": "§6Золотое прикосновение",
+"Colour: #486c94": "Цвет: #486c94",
+"Colour: #ffffff": "Цвет: #ffffff",
+"Flare Colour: #cc2e06": "Цвет вспышки: #cc2e06",
+"Tier": "Уровень",
+"light_red": "светло-красный",
+"light_purple": "светло-фиолетовый",
+"Exploding Arrows": "Взрывающиеся стрелы",
+"Feasting": "Пиршество",
+"Final Stand": "Последняя стойка",
+"Lava Walker": "Ходьба по лаве",
+"Reverse Knockback": "Обратный отброс",
+"Webbing": "Паутина",
+"Nutrition": "Питание",
+"TNT Miner": "Шахтёр с TNT",
+"Horse Shoe": "Кованая подкова",
+"Spilling": "Разливание",
+"Disengage": "Отсоединение",
+"+2% Arrow Velocity": "+2% скорость стрельбы",
+"+5% Arrow Velocity": "+5% скорость стрельбы",
+"+10% Arrow Velocity": "+10% скорость стрельбы",
+"+15% Arrow Velocity": "+15% скорость стрельбы",
+"+20% Arrow Velocity": "+20% скорость стрельбы",
+"+30% Arrow Velocity": "+30% скорость стрельбы",
+"+60% Arrow Velocity": "+60% скорость стрельбы",
+" +2% Arrow Velocity": " +2% скорость стрельбы",
+" +5% Arrow Velocity": " +5% скорость стрельбы",
+" +10% Arrow Velocity": " +10% скорость стрельбы",
+" +15% Arrow Velocity": " +15% скорость стрельбы",
+" +20% Arrow Velocity": " +20% скорость стрельбы",
+" +30% Arrow Velocity": " +30% скорость стрельбы",
+" +60% Arrow Velocity": " +60% скорость стрельбы",
+"+2% Healing Received": "+2% получаемого лечения",
+"+5% Healing Received": "+5% получаемого лечения",
+"+10% Healing Received": "+10% получаемого лечения",
+"+15% Healing Received": "+15% получаемого лечения",
+"+20% Healing Received": "+20% получаемого лечения",
+"+30% Healing Received": "+30% получаемого лечения",
+"+60% Healing Received": "+60% получаемого лечения",
+" +2% Healing Received": " +2% получаемого лечения",
+" +5% Healing Received": " +5% получаемого лечения",
+" +10% Healing Received": " +10% получаемого лечения",
+" +15% Healing Received": " +15% получаемого лечения",
+" +20% Healing Received": " +20% получаемого лечения",
+" +30% Healing Received": " +30% получаемого лечения",
+" +60% Healing Received": " +60% получаемого лечения",
+"+2% Life Steal": "+2% вампиризма",
+"+5% Life Steal": "+5% вампиризма",
+"+10% Life Steal": "+10% вампиризма",
+"+15% Life Steal": "+15% вампиризма",
+"+20% Life Steal": "+20% вампиризма",
+"+30% Life Steal": "+30% вампиризма",
+"+60% Life Steal": "+60% вампиризма",
+" +2% Life Steal": " +2% вампиризма",
+" +5% Life Steal": " +5% вампиризма",
+" +10% Life Steal": " +10% вампиризма",
+" +15% Life Steal": " +15% вампиризма",
+" +20% Life Steal": " +20% вампиризма",
+" +30% Life Steal": " +30% вампиризма",
+" +60% Life Steal": " +60% вампиризма",
+"+2% Arrow Damage": "+2% урона стрелами",
+"+5% Arrow Damage": "+5% урона стрелами",
+"+10% Arrow Damage": "+10% урона стрелами",
+"+15% Arrow Damage": "+15% урона стрелами",
+"+20% Arrow Damage": "+20% урона стрелами",
+"+30% Arrow Damage": "+30% урона стрелами",
+"+60% Arrow Damage": "+60% урона стрелами",
+" +2% Arrow Damage": " +2% урона стрелами",
+" +5% Arrow Damage": " +5% урона стрелами",
+" +10% Arrow Damage": " +10% урона стрелами",
+" +15% Arrow Damage": " +15% урона стрелами",
+" +20% Arrow Damage": " +20% урона стрелами",
+" +30% Arrow Damage": " +30% урона стрелами",
+" +60% Arrow Damage": " +60% урона стрелами",
+"Enhanced Sharpness I": "Улучшенная острота I",
+"Enhanced Sharpness II": "Улучшенная острота II",
+"Enhanced Sharpness III": "Улучшенная острота III",
+"Enhanced Sharpness IV": "Улучшенная острота IV",
+"Enhanced Sharpness V": "Улучшенная острота V",
+"Enhanced Efficiency I": "Улучшенная эффективность I",
+"Enhanced Efficiency II": "Улучшенная эффективность II",
+"Enhanced Efficiency III": "Улучшенная эффективность III",
+"Enhanced Efficiency IV": "Улучшенная эффективность IV",
+"Enhanced Efficiency V": "Улучшенная эффективность V",
+"Enhanced Fire Aspect I": "Улучшенный огненный аспект I",
+"Enhanced Fire Aspect II": "Улучшенный огненный аспект II",
+"Enhanced Fire Aspect III": "Улучшенный огненный аспект III",
+"Enhanced Fire Aspect IV": "Улучшенный огненный аспект IV",
+"Enhanced Fire Aspect V": "Улучшенный огненный аспект V",
+"Enhanced Locomotion I": "Улучшенная подвижность I",
+"Enhanced Locomotion II": "Улучшенная подвижность II",
+"Enhanced Locomotion III": "Улучшенная подвижность III",
+"Enhanced Locomotion IV": "Улучшенная подвижность IV",
+"Enhanced Locomotion V": "Улучшенная подвижность V",
+"Enhanced Protection I": "Улучшенная защита I",
+"Enhanced Protection II": "Улучшенная защита II",
+"Enhanced Protection III": "Улучшенная защита III",
+"Enhanced Protection IV": "Улучшенная защита IV",
+"Enhanced Protection V": "Улучшенная защита V",
+"Enhanced Unbreaking I": "Улучшенная прочность I",
+"Enhanced Unbreaking II": "Улучшенная прочность II",
+"Enhanced Unbreaking III": "Улучшенная прочность III",
+"Enhanced Unbreaking IV": "Улучшенная прочность IV",
+"Enhanced Unbreaking V": "Улучшенная прочность V",
+"Dull Edge I": "Тусклый край I",
+"Dull Edge II": "Тусклый край II",
+"Dull Edge III": "Тусклый край III",
+"Dull Edge IV": "Тусклый край IV",
+"Dull Edge V": "Тусклый край V",
+"Slowness I": "Замедление I",
+"Slowness II": "Замедление II",
+"Slowness III": "Замедление III",
+"Slowness IV": "Замедление IV",
+"Slowness V": "Замедление V",
+"Wither I": "Иссушение I",
+"Wither II": "Иссушение II",
+"Wither III": "Иссушение III",
+"Wither IV": "Иссушение IV",
+"Wither V": "Иссушение V",
+"Decay I": "Разложение I",
+"Decay II": "Разложение II",
+"Decay III": "Разложение III",
+"Decay IV": "Разложение IV",
+"Decay V": "Разложение V",
+"Delicate I": "Хрупкость I",
+"Delicate II": "Хрупкость II",
+"Delicate III": "Хрупкость III",
+"Delicate IV": "Хрупкость IV",
+"Delicate V": "Хрупкость V",
+"Concrete I": "Бетон I",
+"Concrete II": "Бетон II",
+"Concrete III": "Бетон III",
+"Concrete IV": "Бетон IV",
+"Concrete V": "Бетон V",
+"Blessed I": "Благословение I",
+"Blessed II": "Благословение II",
+"Blessed III": "Благословение III",
+"Blessed IV": "Благословение IV",
+"Blessed V": "Благословение V",
+"Jugger-Nog I": "Джеггер-ног I",
+"Jugger-Nog II": "Джеггер-ног II",
+"Jugger-Nog III": "Джеггер-ног III",
+"Jugger-Nog IV": "Джеггер-ног IV",
+"Jugger-Nog V": "Джеггер-ног V",
+"Swimmers Boots I": "Ботинки пловца I",
+"Swimmers Boots II": "Ботинки пловца II",
+"Swimmers Boots III": "Ботинки пловца III",
+"Swimmers Boots IV": "Ботинки пловца IV",
+"Swimmers Boots V": "Ботинки пловца V",
+"Vitality I": "Живучесть I",
+"Vitality II": "Живучесть II",
+"Vitality III": "Живучесть III",
+"Vitality IV": "Живучесть IV",
+"Vitality V": "Живучесть V",
+"Springy I": "Пружинистость I",
+"Springy II": "Пружинистость II",
+"Springy III": "Пружинистость III",
+"Springy IV": "Пружинистость IV",
+"Springy V": "Пружинистость V",
+"Lifesteal I": "Вампиризм I",
+"Lifesteal II": "Вампиризм II",
+"Lifesteal III": "Вампиризм III",
+"Lifesteal IV": "Вампиризм IV",
+"Lifesteal V": "Вампиризм V",
+"Fabled": "Легендарная",
+"Godly": "Божественная",
+"Divine": "Священная",
+"Nocturnal": "Ночная",
+"Prismatic": "Призматическая",
+"Stygian": "Стигийская",
+"Cataclysmic": "Катастрофическая",
+"Saver": "Спаситель",
+"Praise The Sun!": "Слава Солнцу!"
 }
 
 var RU_TEMPLATES = {
@@ -10867,8 +11090,8 @@ var RU_TEMPLATES = {
 "Daytime Stars": "Дневные звёзды",
 "Dead Sea": "Мёртвое море",
 "Deal \u0001 or more damage to something with a single pebble...!?": "Нанесите 20 или больше урона чему-нибудь одним камешком...!?",
-"Deals \u0001x damage to Rotspawn.": "Наносит в 1,5 раза больше урона Порождениям гнили.",
-"Deals \u0001x damage to non-boss Undergarden mobs.": "Наносит в 1,5 раза больше урона мобам Undergarden, кроме боссов.",
+"Deals \u0001x damage to Rotspawn.": "Наносит в 1.5 раза больше урона Порождениям гнили.",
+"Deals \u0001x damage to non-boss Undergarden mobs.": "Наносит в 1.5 раза больше урона мобам Undergarden, кроме боссов.",
 "Death Gloomps": "Глюмпы смерти",
 "Death Protection": "Защита от смерти",
 "Debuff Remover": "Снятие дебаффов",
@@ -11433,7 +11656,7 @@ var RU_TEMPLATES = {
 "Exact Level": "Точный уровень",
 "Exact count number colour": "Цвет числа точного количества",
 "Example entry": "Пример записи",
-"Example: \u0001 means a spell costing \u0001 mana requires \u0001,\u0001 LP": "Пример: 100 означает, что заклинание стоимостью 50 маны требует 5,000 LP",
+"Example: \u0001 means a spell costing \u0001 mana requires \u0001,\u0001 LP": "Пример: 100 означает, что заклинание стоимостью 50 маны требует 5 000 LP",
 "Example: \u0001 doubles all durability values": "Пример: 2.0 удваивает все значения прочности",
 "Example: \u0001 means the attacker must be more than \u0001 degrees off-center (roughly to your side or behind). Lower values trigger more easily. \u0001 effectively disables the effect.": "Пример: 60 означает, что атакующий должен находиться более чем в 60 градусах от центра (примерно сбоку или сзади). Меньшие значения срабатывают легче. 180 фактически отключает эффект.",
 "Exception while serializing choice list": "Исключение при сериализации списка вариантов",
@@ -12994,7 +13217,7 @@ var RU_TEMPLATES = {
 "Mind Fog": "Туман разума",
 "Miner's Key": "Ключ шахтёра",
 "Miner's Secrets": "Секреты шахтёра",
-"Miner's Secrets II": "Секреты шахтёра 2",
+"Miner's Secrets II": "Секреты шахтёра II",
 "Miner's Secrets III": "Секреты шахтёра III",
 "Miner's Secrets L": "Секреты шахтёра L",
 "Miner's Secrets XL": "Секреты шахтёра XL",
@@ -14894,7 +15117,7 @@ var RU_TEMPLATES = {
 "Stop the daylight burn handler from rebuilding its entity tag key for every living entity every tick.": "Не даёт обработчику горения на дневном свету пересоздавать ключ тега сущности для каждого живого существа каждый тик.",
 "Stop the entity tracker allocating a SectionPos for every tracked entity every tick.": "Не позволяет трекеру сущностей выделять SectionPos для каждой отслеживаемой сущности каждый тик.",
 "Stop the entity tracker allocating a movement vector for entities that did not move.": "Не позволяет трекеру сущностей выделять вектор движения для сущностей, которые не двигались.",
-"Stop the mod's twenty eight mobs from resizing themselves once per tick for no reason. Their hitbox only ever changes with baby state, which the game already refreshes on its own.": "Не позволяет 28 мобам из мода без всякой причины менять свой размер каждый тик. Их хитбокс меняется только со стадией детёныша, которую игра и так обновляет сама.",
+"Stop the mod's twenty eight mobs from resizing themselves once per tick for no reason. Their hitbox only ever changes with baby state, which the game already refreshes on its own.": "Не позволяет двадцати восьми мобам из мода без всякой причины менять свой размер каждый тик. Их хитбокс меняется только со стадией детёныша, которую игра и так обновляет сама.",
 "Stop wall lanterns broadcasting a sway packet every tick for entities that are not moving.": "Не позволяет настенным фонарям каждый тик рассылать пакет покачивания для неподвижных сущностей.",
 "Stops boats breaking into planks when you ride them off a drop.": "Не даёт лодкам разбиваться на доски, когда вы съезжаете на них с высоты.",
 "Storage Bus": "Шина хранения",
@@ -15909,7 +16132,7 @@ var RU_TEMPLATES = {
 "Warp Index": "Индекс деформации",
 "Warp Indexes": "Индексы деформации",
 "Warp Nexus": "Варп-Нексус",
-"Warp Nexus inside Nexus Towers are situated on-top of Source Leylines so they don't require any source to operate. Once moved, a Warp Nexus requires \u0001,\u0001 source per teleport.": "Варп-Нексусы внутри Башен Нексус расположены прямо на Лейлиниях источника, поэтому для работы им не требуется источник. После перемещения Варп-Нексусу требуется 1,000 источника за телепортацию.",
+"Warp Nexus inside Nexus Towers are situated on-top of Source Leylines so they don't require any source to operate. Once moved, a Warp Nexus requires \u0001,\u0001 source per teleport.": "Варп-Нексусы внутри Башен Нексус расположены прямо на Лейлиниях источника, поэтому для работы им не требуется источник. После перемещения Варп-Нексусу требуется 1 000 источника за телепортацию.",
 "Warp Portal": "Варп-портал",
 "Warp Portals": "Варп-порталы",
 "Warp Scroll": "Свиток перемещения",
@@ -16640,7 +16863,7 @@ var RU_TEMPLATES = {
 "§\u0001Grants immunity to §\u0001Slowness §\u0001and §\u0001Nausea": "§7Даёт иммунитет к §8Замедлению §7и §2Тошноте",
 "§\u0001Grants the holder a §cPiece Of Love§\u0001 upon waking": "§7Даёт владельцу §cЧастицу любви§7 при пробуждении",
 "§\u0001Grants the holder and any attacker §ehigh knockback §\u0001when the holder is hit": "§7Даёт владельцу и любому нападающему §eсильное отбрасывание §7при попадании по владельцу",
-"§\u0001Grants the §bFreedom §\u0001effect to the holder": "§7Даёт владельцу эффект §bСвободы",
+"§\u0001Grants the §bFreedom §\u0001effect to the holder": "§7Даёт владельцу эффект §bСвободы§7",
 "§\u0001Incoming damage to the holder is §\u0001inverted§\u0001, except when damage would exceed the holder's §cmaximum health": "§7Входящий урон по владельцу §5инвертируется§7, кроме случаев, когда урон превышает §cмаксимальное здоровье владельца",
 "§\u0001Lava will not be placed higher than the point of impact": "§7Лава не будет появляться выше точки попадания",
 "§\u0001On critical hit, roll a die. Higher rolls grant stronger §abuffs §\u0001or §cdebuffs§\u0001 to the holder": "§7При критическом ударе бросьте кубик. Чем выше результат, тем сильнее §aбаффы §7или §cдебаффы§7 у владельца",
@@ -16656,7 +16879,7 @@ var RU_TEMPLATES = {
 "§\u0001Villagers run from the holder, but drop §\u0001extra loot": "§7Жители убегают от владельца, но дают §6дополнительную добычу",
 "§\u0001Water will not be placed higher than the point of impact": "§7Вода не будет установлена выше точки попадания",
 "§\u0001When an entity is hit:": "§7Когда существо получает удар:",
-"§\u0001While equipped, the TV §enotifies §\u0001the holder when shows air. During airtime, right-click with the item in hand to start playback. While watching, the holder gains the §bHappy §\u0001effect": "§7При экипировке телевизор §eуведомляет §7владельца о начале трансляции. Во время трансляции щёлкните правой кнопкой мыши с предметом в руке, чтобы начать просмотр. Пока владелец смотрит, он получает эффект §bСчастья",
+"§\u0001While equipped, the TV §enotifies §\u0001the holder when shows air. During airtime, right-click with the item in hand to start playback. While watching, the holder gains the §bHappy §\u0001effect": "§7При экипировке телевизор §eуведомляет §7владельца о начале трансляции. Во время трансляции щёлкните правой кнопкой мыши с предметом в руке, чтобы начать просмотр. Пока владелец смотрит, он получает эффект §bСчастья§7",
 "§\u0001[Can be one-handed]": "§7[Можно держать одной рукой]",
 "§\u0001[Can be shot one-handed]": "§7[Можно стрелять одной рукой]",
 "§\u0001§o\"The old texts warn: 'Let none take up this steel lightly, for it shall wound the weak of heart and reward only those who persist through agony.'\"": "§7§o\"Древние тексты предупреждают: „Пусть никто не берётся за эту сталь легкомысленно, ибо она ранит слабых духом и вознаграждает лишь тех, кто стойко проходит через муки“.»",
@@ -16952,7 +17175,7 @@ var RU_TEMPLATES = {
 "§o§\u0001Increases your invulnerability frames to \u0001 ticks. (Including §\u0001§lApollyon§r§\u0001§o's machine gun bow)": "§o§8Повышает ваши кадры неуязвимости до 30 тиков. (Включая пулемётный лук §4§lApollyon§r§8§o)",
 "§o§\u0001This includes items that cannot be removed, such as The Ring of Seven Curses.": "§o§8Сюда входят предметы, которые нельзя снять, например Кольцо семи проклятий.",
 "§o§\u0001You are immune to all negative effects, you ignore forced healing reductions and can fly freely like the §\u0001§lCreator§r§\u0001§o. (Ignores the no-fly zones of §cApostles§\u0001 and §\u0001§lApollyon§r§\u0001§o.)": "§o§8У вас иммунитет ко всем негативным эффектам, вы игнорируете принудительное снижение исцеления и можете свободно летать, как §4§lCreator§r§8§o. (Игнорирует зоны, где полёт запрещён, у §cApostles§8 и §4§lApollyon§r§8§o.)",
-"§o§\u0001You are immune to §r§\u0001Magic§o§\u0001, §r§cFire§o§\u0001, §r§\u0001Cramming§o§\u0001, §r§\u0001Drowning§\u0001, §\u0001Lava§\u0001, §\u0001Explosion§\u0001, §bFalling§\u0001§o, §r§\u0001Cactus§o§\u0001, §r§eLightning§o§\u0001, §r§aKinetic Energy§o§\u0001, §r§\u0001Freezing §o§\u0001and §r§\u0001Suffocation§\u0001§o damages.": "§o§8У вас иммунитет к урону от §r§5магии§o§8, §r§cогня§o§8, §r§7давки§o§8, §r§9утопления§8, §4лавы§8, §6взрыва§8, §bпадения§8§o, §r§2кактуса§o§8, §r§eмолнии§o§8, §r§aкинетической энергии§o§8 и §r§0удушья§8§o.",
+"§o§\u0001You are immune to §r§\u0001Magic§o§\u0001, §r§cFire§o§\u0001, §r§\u0001Cramming§o§\u0001, §r§\u0001Drowning§\u0001, §\u0001Lava§\u0001, §\u0001Explosion§\u0001, §bFalling§\u0001§o, §r§\u0001Cactus§o§\u0001, §r§eLightning§o§\u0001, §r§aKinetic Energy§o§\u0001, §r§\u0001Freezing §o§\u0001and §r§\u0001Suffocation§\u0001§o damages.": "§o§8У вас иммунитет к урону от §r§5магии§o§8, §r§cогня§o§8, §r§7давки§o§8, §r§9утопления§8, §4лавы§8, §6взрыва§8, §bпадения§8§o, §r§2кактуса§o§8, §r§eмолнии§o§8, §r§aкинетической энергии§o§8, §r§3заморозки§o§8 и §r§0удушья§8§o.",
 "§o§\u0001You cast spells \u0001 times faster than regular.": "§o§8Вы произносите заклинания в 8 раз быстрее обычного.",
 "§o§\u0001You have a \u0001% chance to deny §l§\u0001Death§r§o§\u0001.": "§o§8У вас есть 85% шанс избежать §l§0смерти§r§o§8.",
 "§o§\u0001You will have \u0001% Damage Reduction in the §\u0001Overworld§\u0001 and \u0001% Damage Reduction in the §\u0001Nether§\u0001.": "§o§8Вы получите 15% снижения урона в §2Верхнем мире§8 и 30% снижения урона в §4Пустоте§8.",
@@ -17239,8 +17462,6 @@ var RU_TEMPLATES = {
 "§cDisabled Block. Dont use it!§r": "§cОтключённый блок. Не используйте его!§r",
 "§\u0001Used in Smithing table. Tanks \u0001 durability damage for you. Stacks!": "§8Используется в кузнечном столе. Поглощает 10 ед. урона по прочности вместо вас. Складывается!",
 "§\u0001Used in Smithing table. +\u0001 attack damage per stone, up to +\u0001.": "§8Используется в кузнечном столе. +0.5 урона при атаке за каждый камень, максимум +10.",
-" + concept + ": " + concept + , ",
-" + tag + ": " + tag + , ",
 " items, ": " предметов, ",
 " with modifiers": " с модификаторами",
 "dump_gear error x": "dump_gear ошибка x",
@@ -17392,7 +17613,7 @@ var RU_TEMPLATES = {
 "§c§oDestroyed on unequip/death!": "§c§oУничтожается при снятии/смерти!",
 "Calamitous": "Пагубный",
 "§\u0001Can throw a Spear of Instrumentality in front of you.": "§7Позволяет метнуть перед собой Копьё инструментальности.",
-"§\u0001Shoots a bunch of §\u0001Withered Arrows §\u0001in front of you": "§7Выпускает перед собой несколько §9Иссохших стрел",
+"§\u0001Shoots a bunch of §\u0001Withered Arrows §\u0001in front of you": "§7Выпускает перед собой несколько §9Иссохших стрел §7",
 "§eNetherite Lostsword": "§eНезеритовый Затерянный меч",
 "§b[Prismatic Touch]": "§b[Призматическое касание]",
 "§bPrismatic Axe": "§bПризматический топор",
@@ -17403,7 +17624,7 @@ var RU_TEMPLATES = {
 "Emerald Pike": "Изумрудная пика",
 "§\u0001When falling, gains §\u0001Levitating I.": "§7При падении получает §9Левитацию I.",
 "§\u0001§o\"The waters hold you above… though their weight lingers below.\"": "§7§o\"Воды держат тебя наверху… хотя их тяжесть остаётся внизу.\"",
-"§\u0001Reduces §\u0001fall damage §\u0001by §\u0001half§\u0001.": "§7Снижает §9урон от падения §7наполовину§7.",
+"§\u0001Reduces §\u0001fall damage §\u0001by §\u0001half§\u0001.": "§7Снижает §9урон от падения §7§9наполовину§7.",
 "§\u0001If you are below §\u0001% HP §\u0001, applies §\u0001Resistance II (\u0001 seconds).": "§7Если у вас меньше §950% HP§7, накладывает §9Сопротивление II (15 секунд).",
 "§dVoidcall Ward": "§dОберег зова Пустоты",
 "§\u0001Kills: §\u0001": "§4Убийства: §60",
@@ -17414,7 +17635,7 @@ var RU_TEMPLATES = {
 "§\u0001impact and set them on fire.": "§7попадании и поджигает их.",
 "The Key Of Doom": "Ключ Погибели",
 "§\u0001Cocoon Of Blood": "§4Кокон Крови",
-"§\u0001Inflit §\u0001Amaterasu §\u0001randomly": "§7Случайно накладывает §8Аматэрасу",
+"§\u0001Inflit §\u0001Amaterasu §\u0001randomly": "§7Случайно накладывает §8Аматэрасу§7",
 "Ninni — Fusion": "Нинни — Слияние",
 "§\u0001Helionite Ingot": "§9Слиток гелионита",
 "§bIndomita Furia": "§bНеукротимая ярость",
@@ -17559,7 +17780,7 @@ var RU_TEMPLATES = {
 "§eElvenite Bell": "§eЭльвенитовый колокол",
 "§\u0001Inflict §\u0001Fire §\u0001(\u0001 seconds)": "§7Накладывает §9Огонь §7(10 секунд)",
 "§bCharm Of The Sea": "§bАмулет моря",
-"§\u0001Grants you the §\u0001Fire Resistance §\u0001effect": "§7Дарует вам эффект §9Огнестойкости",
+"§\u0001Grants you the §\u0001Fire Resistance §\u0001effect": "§7Дарует вам эффект §9Огнестойкости§7",
 "§\u0001§oBlessed by the ancients, its chitinous shell absorbs the most brutal impacts.": "§7§oБлагословлённая древними, её хитиновая оболочка поглощает самые жестокие удары.",
 "§\u0001+\u0001 Speed": "§9+1 к скорости",
 "§\u0001Prism Of Realms": "§7Призма миров",
@@ -17587,7 +17808,7 @@ var RU_TEMPLATES = {
 "§\u0001When below §\u0001% §\u0001health triggers an §\u0001Explosion of Convergence.": "§7При здоровье ниже §925% §7срабатывает §9Взрыв схождения.",
 "§\u0001Cinder Hand": "§6Пепельная рука",
 "§\u0001Applies §\u0001Strenght I (\u0001 seconds) §\u0001to the wearer.": "§7Накладывает §9Силу I (0.5 секунды) §7на носителя.",
-"§\u0001Grants you the §\u0001Glowing §\u0001effect": "§7Дарует вам §9свечение",
+"§\u0001Grants you the §\u0001Glowing §\u0001effect": "§7Дарует вам §9свечение§7",
 "§\u0001When a villager  is hit:": "§7Когда житель получает удар:",
 "§\u0001Builds up §\u0001Frosted energy §\u0001on the target.": "§7Накапливает §9морозную энергию §7на цели.",
 "§\u0001Water will bless you with positive effects.": "§7Вода дарует вам положительные эффекты.",
@@ -17601,7 +17822,7 @@ var RU_TEMPLATES = {
 "§\u0001+\u0001Block Reach!": "§9+2 к охвату блоков!",
 "§\u0001Allows you to §\u0001Stun §\u0001enemies randomly, but very rarely §\u0001(\u0001% chance)": "§7Позволяет §9оглушать §7врагов случайным образом, но очень редко §9(шанс 3%)",
 "§\u0001When worn:": "§7Когда надето:",
-"§\u0001Gains a blessing from the sea granting you a permanent §\u0001Dolphin Grace §\u0001and §\u0001Conduit Power §\u0001effect": "§7Получает благословение моря, даруя вам постоянные эффекты §9Дельфинья грация §7и §9Сила проводника",
+"§\u0001Gains a blessing from the sea granting you a permanent §\u0001Dolphin Grace §\u0001and §\u0001Conduit Power §\u0001effect": "§7Получает благословение моря, даруя вам постоянные эффекты §9Дельфинья грация §7и §9Сила проводника§7",
 "§\u0001§oIt will make you shine even in the darkness": "§7§oВы будете сиять даже в темноте",
 "§\u0001 +Increased damage dealt equal to \u0001/\u0001 of your saturation": "§9 +Повышенный наносимый урон, равный 1/4 вашего насыщения",
 "§\u0001 +\u0001 Increased reach": "§9 +1 к дальности взаимодействия",
@@ -17646,7 +17867,7 @@ var RU_TEMPLATES = {
 "§eAncient Builder's Charm": "§eТалисман древнего строителя",
 "§eZoranth's Hand": "§eДлань Зоранта",
 "§\u0001Lowers §\u0001your §\u0001Armor §\u0001by §\u0001%": "§9Снижает §7вашу §9броню §7на §9100%",
-"§\u0001Gains a blessing from the sea granting you the §\u0001Dolphin Grace §\u0001and §\u0001Conduit Power §\u0001effects": "§7Получает благословение моря, дарующее вам эффекты §9Грация дельфина §7и §9Сила проводника",
+"§\u0001Gains a blessing from the sea granting you the §\u0001Dolphin Grace §\u0001and §\u0001Conduit Power §\u0001effects": "§7Получает благословение моря, дарующее вам эффекты §9Грация дельфина §7и §9Сила проводника§7",
 "§\u0001 +\u0001% Damage dealt to enemies on fire": "§9 +33% урона по горящим врагам",
 "Shadowflame Sash": "Пояс теневого воспламенения",
 "§\u0001 +\u0001% chance to not consume ammo upon reloading (per bullet)": "§9 +15% шанс не потратить патрон при перезарядке (за каждую пулю)",
@@ -17709,7 +17930,7 @@ var RU_TEMPLATES = {
 "Fluiduct": "Жидкостный трубопровод",
 "Splash Potion of Poison Resistance": "Взрывное зелье сопротивления яду",
 "Realmwarden Theme - The Only Edict": "Тема Стража просторов - Единственный эдикт",
-"§\u0001Grants you the §Night Vision §\u0001effect": "§7Дарует вам эффект §Ночное зрение",
+"§\u0001Grants you the §Night Vision §\u0001effect": "§7Дарует вам эффект §Ночное зрение§7",
 "§\u0001But each strike inflicted can restore +\u0001 heart.": "§7Но каждый нанесённый удар может восстановить +1 сердце.",
 "§\u0001+\u0001 Jump height": "§9+0.5 к высоте прыжка",
 "§\u0001Nether ->Unleashes a wave of flames around the player.": "§7Пустота ->Высвобождает волну пламени вокруг игрока.",
@@ -17877,5 +18098,148 @@ var RU_TEMPLATES = {
 "💧 §\u0001|§\u0001 \u0001§r 💧§\u0001 - (\u0001§r 💧§\u0001 * level) = §\u0001§r 💧": "💧 §8|§6 30§r 💧§6 - (0.0§r 💧§6 * уровень) = §230.0§r 💧",
 "📐 §\u0001|§\u0001 \u0001§r 🟫§\u0001 + (\u0001§r 🟫§\u0001 * level) = §\u0001§r 🟫 | ᴍɪɴ \u0001 | ᴍᴀx \u0001": "△ §8|§6 3.0§r ■§6 + (1.0§r ■§6 * уровень) = §24.0§r ■ | мин 3.0 | макс 50.0",
 "🗡 §\u0001|§\u0001 \u0001§r ❤§\u0001 + (\u0001§r ❤§\u0001 * level) = §\u0001§r ❤": "🗡 §8|§6 5.0§r ❤§6 + (1.0§r ❤§6 * уровень) = §26.0§r ❤",
-"🪄 §\u0001|§\u0001 \u0001s - (\u0001s * level) = §\u0001s": "🪄 §8|§6 0с - (0.0с * уровень) = §20.05с"
+"🪄 §\u0001|§\u0001 \u0001s - (\u0001s * level) = §\u0001s": "🪄 §8|§6 0с - (0.0с * уровень) = §20.05с",
+"Savior": "Спаситель",
+"Lightning": "Молния",
+"LudoCrypt - Daze": "LudoCrypt — Дейз",
+"LudoCrypt - Thime": "LudoCrypt — Тайм",
+"AOCAWOL - Pixie Club": "AOCAWOL — «Клуб фей»",
+"NoRestForWicked - Gladius ad Gladium": "NoRestForWicked — Меч к мечу",
+"Barrel": "Бочонок",
+"Chest": "Сундук",
+"  \u0001 Spell Slots, +\u0001 Max Mana": "  6 слотов заклинаний, +50 к максимальной мане",
+"  Place in Blood Altar with \u0001,\u0001 LP": "  Положите в Алтарь Крови, имея 5 000 LP",
+"  • \u0001 LP per mana point": "  • 50 LP за единицу маны",
+"  • Base: +\u0001% spell & summon damage": "  • База: +30% урона от заклинаний и призывов",
+"  • Current boost: +\u0001%": "  • Текущее усиление: +30%",
+"  • Scales up to +\u0001% (at \u0001 demon will)": "  • Растёт до +50% (при 4096 демонической воли)",
+"§\u0001Grants the holder §eSpeed III§\u0001, but also grants entities that harm the holder §eSpeed III": "§7Даёт владельцу §eСкорость III§7, а также даёт §eСкорость III§7 тем, кто вредит владельцу",
+"§\u0001Sets undead mobs within §e\u0001 §\u0001blocks on fire": "§7Поджигает нежить в радиусе §e10 §7блоков",
+"Might accessory, and only your best one works fully": "Мощный аксессуар: полностью работает только лучший из ваших.",
+"§\u0001Frostbite": "§3Морозный укус",
+"§\u0001Midas Touch": "§6Золотое прикосновение",
+"Colour: #\u0001c\u0001": "Цвет: #486c94",
+"Colour: #ffffff": "Цвет: #ffffff",
+"Flare Colour: #cc\u0001e\u0001": "Цвет вспышки: #cc2e06",
+"Tier": "Уровень",
+"light_red": "светло-красный",
+"light_purple": "светло-фиолетовый",
+"Exploding Arrows": "Взрывающиеся стрелы",
+"Feasting": "Пиршество",
+"Final Stand": "Последняя стойка",
+"Lava Walker": "Ходьба по лаве",
+"Reverse Knockback": "Обратный отброс",
+"Webbing": "Паутина",
+"Nutrition": "Питание",
+"TNT Miner": "Шахтёр с TNT",
+"Horse Shoe": "Кованая подкова",
+"Spilling": "Разливание",
+"Disengage": "Отсоединение",
+"+\u0001% Arrow Velocity": "+2% скорость стрельбы",
+" +\u0001% Arrow Velocity": " +2% скорость стрельбы",
+"+\u0001% Healing Received": "+2% получаемого лечения",
+" +\u0001% Healing Received": " +2% получаемого лечения",
+"+\u0001% Life Steal": "+2% вампиризма",
+" +\u0001% Life Steal": " +2% вампиризма",
+"+\u0001% Arrow Damage": "+2% урона стрелами",
+" +\u0001% Arrow Damage": " +2% урона стрелами",
+"Enhanced Sharpness I": "Улучшенная острота I",
+"Enhanced Sharpness II": "Улучшенная острота II",
+"Enhanced Sharpness III": "Улучшенная острота III",
+"Enhanced Sharpness IV": "Улучшенная острота IV",
+"Enhanced Sharpness V": "Улучшенная острота V",
+"Enhanced Efficiency I": "Улучшенная эффективность I",
+"Enhanced Efficiency II": "Улучшенная эффективность II",
+"Enhanced Efficiency III": "Улучшенная эффективность III",
+"Enhanced Efficiency IV": "Улучшенная эффективность IV",
+"Enhanced Efficiency V": "Улучшенная эффективность V",
+"Enhanced Fire Aspect I": "Улучшенный огненный аспект I",
+"Enhanced Fire Aspect II": "Улучшенный огненный аспект II",
+"Enhanced Fire Aspect III": "Улучшенный огненный аспект III",
+"Enhanced Fire Aspect IV": "Улучшенный огненный аспект IV",
+"Enhanced Fire Aspect V": "Улучшенный огненный аспект V",
+"Enhanced Locomotion I": "Улучшенная подвижность I",
+"Enhanced Locomotion II": "Улучшенная подвижность II",
+"Enhanced Locomotion III": "Улучшенная подвижность III",
+"Enhanced Locomotion IV": "Улучшенная подвижность IV",
+"Enhanced Locomotion V": "Улучшенная подвижность V",
+"Enhanced Protection I": "Улучшенная защита I",
+"Enhanced Protection II": "Улучшенная защита II",
+"Enhanced Protection III": "Улучшенная защита III",
+"Enhanced Protection IV": "Улучшенная защита IV",
+"Enhanced Protection V": "Улучшенная защита V",
+"Enhanced Unbreaking I": "Улучшенная прочность I",
+"Enhanced Unbreaking II": "Улучшенная прочность II",
+"Enhanced Unbreaking III": "Улучшенная прочность III",
+"Enhanced Unbreaking IV": "Улучшенная прочность IV",
+"Enhanced Unbreaking V": "Улучшенная прочность V",
+"Dull Edge I": "Тусклый край I",
+"Dull Edge II": "Тусклый край II",
+"Dull Edge III": "Тусклый край III",
+"Dull Edge IV": "Тусклый край IV",
+"Dull Edge V": "Тусклый край V",
+"Slowness I": "Замедление I",
+"Slowness II": "Замедление II",
+"Slowness III": "Замедление III",
+"Slowness IV": "Замедление IV",
+"Slowness V": "Замедление V",
+"Wither I": "Иссушение I",
+"Wither II": "Иссушение II",
+"Wither III": "Иссушение III",
+"Wither IV": "Иссушение IV",
+"Wither V": "Иссушение V",
+"Decay I": "Разложение I",
+"Decay II": "Разложение II",
+"Decay III": "Разложение III",
+"Decay IV": "Разложение IV",
+"Decay V": "Разложение V",
+"Delicate I": "Хрупкость I",
+"Delicate II": "Хрупкость II",
+"Delicate III": "Хрупкость III",
+"Delicate IV": "Хрупкость IV",
+"Delicate V": "Хрупкость V",
+"Concrete I": "Бетон I",
+"Concrete II": "Бетон II",
+"Concrete III": "Бетон III",
+"Concrete IV": "Бетон IV",
+"Concrete V": "Бетон V",
+"Blessed I": "Благословение I",
+"Blessed II": "Благословение II",
+"Blessed III": "Благословение III",
+"Blessed IV": "Благословение IV",
+"Blessed V": "Благословение V",
+"Jugger-Nog I": "Джеггер-ног I",
+"Jugger-Nog II": "Джеггер-ног II",
+"Jugger-Nog III": "Джеггер-ног III",
+"Jugger-Nog IV": "Джеггер-ног IV",
+"Jugger-Nog V": "Джеггер-ног V",
+"Swimmers Boots I": "Ботинки пловца I",
+"Swimmers Boots II": "Ботинки пловца II",
+"Swimmers Boots III": "Ботинки пловца III",
+"Swimmers Boots IV": "Ботинки пловца IV",
+"Swimmers Boots V": "Ботинки пловца V",
+"Vitality I": "Живучесть I",
+"Vitality II": "Живучесть II",
+"Vitality III": "Живучесть III",
+"Vitality IV": "Живучесть IV",
+"Vitality V": "Живучесть V",
+"Springy I": "Пружинистость I",
+"Springy II": "Пружинистость II",
+"Springy III": "Пружинистость III",
+"Springy IV": "Пружинистость IV",
+"Springy V": "Пружинистость V",
+"Lifesteal I": "Вампиризм I",
+"Lifesteal II": "Вампиризм II",
+"Lifesteal III": "Вампиризм III",
+"Lifesteal IV": "Вампиризм IV",
+"Lifesteal V": "Вампиризм V",
+"Fabled": "Легендарная",
+"Godly": "Божественная",
+"Divine": "Священная",
+"Nocturnal": "Ночная",
+"Prismatic": "Призматическая",
+"Stygian": "Стигийская",
+"Cataclysmic": "Катастрофическая",
+"Saver": "Спаситель",
+"Praise The Sun!": "Слава Солнцу!"
 }

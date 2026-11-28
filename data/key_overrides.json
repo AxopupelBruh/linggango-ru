@@ -6,7 +6,9 @@
   "gui.ae2.CreativeTabFacades": "Applied Energistics 2 — Фасады"
  },
  "alexsmobs": {
-  "advancements.alexsmobs.crimson_mosquito_sick.title": "Эта болезнь доведёт нас!"
+  "advancements.alexsmobs.crimson_mosquito_sick.title": "Эта болезнь доведёт нас!",
+  "item.alexsmobs.music_disc_daze.desc": "LudoCrypt — Дейз",
+  "item.alexsmobs.music_disc_thime.desc": "LudoCrypt — Тайм"
  },
  "animus": {
   "block.animus.antilife": "Антижизнь",
@@ -25,7 +27,8 @@
  },
  "ars_nouveau": {
   "ars_nouveau.page1.spell_mana": "Мана для заклинаний используется для каста заклинаний с помощью $(thing)Книги заклинаний$(). Максимальное количество маны и скорость, с которой она восстанавливается, можно увеличить, надев специальные $(item)Магические Доспехи$() или применив зачарования $(item)Усиления Маны$() или $(item)Восстановления Маны$() на вашем снаряжении. Кроме того, вы будете получать дополнительную ману и восстановление за каждый разблокированный глиф в вашей книге заклинаний.",
-  "ars_nouveau.page3.spell_casting": "Если вы хотите привязать заклинание к другой вкладке, выберите вкладку справа и повторите описанный выше процесс. Для работы с книгой заклинаний предусмотрено несколько сочетаний клавиш. $(br)Открыть книгу заклинаний: $(k:ars_nouveau.open_book) $(br)Быстрый выбор: $(k:ars_nouveau.selection_hud) $(br)Следующее заклинание: $(k:ars_nouveau.next_slot) $(br)Предыдущее заклинание: $(k:ars_nouveau.previous_slot)"
+  "ars_nouveau.page3.spell_casting": "Если вы хотите привязать заклинание к другой вкладке, выберите вкладку справа и повторите описанный выше процесс. Для работы с книгой заклинаний предусмотрено несколько сочетаний клавиш. $(br)Открыть книгу заклинаний: $(k:ars_nouveau.open_book) $(br)Быстрый выбор: $(k:ars_nouveau.selection_hud) $(br)Следующее заклинание: $(k:ars_nouveau.next_slot) $(br)Предыдущее заклинание: $(k:ars_nouveau.previous_slot)",
+  "ars_nouveau.page1.sourceberry_bush": "Исходная Ягода"
  },
  "asyncparticles": {
   "config.asyncparticles.particle.particleLimit.tooltip": "Установите максимальное количество частиц на\nтип отрисовки частиц."
@@ -43,7 +46,8 @@
  },
  "biomeswevegone": {
   "advancements.biomeswevegone.adventure.oh_the_biomes_weve_gone.title": "Ах, эти биомы, в которых мы побывали",
-  "advancements.biomeswevegone.title.root": "Ах, эти биомы, в которых мы побывали"
+  "advancements.biomeswevegone.title.root": "Ах, эти биомы, в которых мы побывали",
+  "item.biomeswevegone.music_disc_pixie_club.desc": "AOCAWOL — «Клуб фей»"
  },
  "block_factorys_bosses": {
   "block.block_factorys_bosses.corpse.description_0": "§7Имеет 3 случайных варианта"
@@ -77,20 +81,19 @@
   "item.brutality.spatula.on_hit.2": "§e - Накладывает §4Пюре I§e на 3 секунды",
   "item.brutality.the_golden_spatula.on_hit.2": "§e - Накладывает §4Пюре II§e на 5 секунд",
   "item.brutality.whisk.on_hit.1": "§e - Накладывает §4Пюре I§e на 10 секунд",
-  "key.categories.brutality": "Brutality",
-  "rarity.cataclysmic.name": "Cataclysmic",
-  "rarity.dark.name": "Everdark",
-  "rarity.divine.name": "Divine",
-  "rarity.fabled.name": "Fabled",
-  "rarity.fire.name": "Smoldering",
-  "rarity.glacial.name": "Glacial",
-  "rarity.gloomy.name": "Gloomy",
-  "rarity.godly.name": "Godly",
-  "rarity.legendary.name": "Legendary",
-  "rarity.mythic.name": "Mythic",
-  "rarity.nocturnal.name": "Nocturnal",
-  "rarity.prismatic.name": "Prismatic",
-  "rarity.stygian.name": "Stygian",
+  "rarity.cataclysmic.name": "Катастрофический",
+  "rarity.dark.name": "Вечная тьма",
+  "rarity.divine.name": "Божественный",
+  "rarity.fabled.name": "Легендарный",
+  "rarity.fire.name": "Тлеющий",
+  "rarity.glacial.name": "Ледяной",
+  "rarity.gloomy.name": "Мрачный",
+  "rarity.godly.name": "Благочестивый",
+  "rarity.legendary.name": "Легендарный",
+  "rarity.mythic.name": "Мифический",
+  "rarity.nocturnal.name": "Ночной",
+  "rarity.prismatic.name": "Призматический",
+  "rarity.stygian.name": "Стигийский",
   "spell.brutality.annihilation.description.1": "§8Призывает копья звездой вокруг заклинателя. Копья накладывают §cПроклятие§8 и могут взорваться при контакте.",
   "spell.brutality.dematerialize.description.1": "§8Удаляет выбранного моба, только если его§r ❤§9 Здоровье§e ниже порога (уничтожает весь дроп)",
   "spell.brutality.light_binding": "Светлые оковы",
@@ -110,10 +113,6 @@
  },
  "dungeonsdelight": {
   "dungeonsdelight.jei.sculking.spawner": "Процесс ускоряется за счёт прилегающих нагревающих элементов, созданных из порченых обломков (см. ниже)"
- },
- "ending_library": {
-  "commands.endinglib.message.ability.mayfly": "§aMayFly",
-  "commands.endinglib.message.pose.name.spin_attack": "§aSpinAttack"
  },
  "enigmaticaddons": {
   "tooltip.enigmaticaddons.attack_speed": "§6%1$s§d скорости атаки",
@@ -141,7 +140,8 @@
   "entity_model_features.config.update.tooltip": "Частота обновления моделей сущностей\nдля отображения изменений в их свойствах,\nтаких как здоровье или возраст.\n\n§r    §9Никогда §l  §r- обновления отключены\n§r   §aМедленно§l  §r- раз в 3-5 секунд\n§r  §l  §eСредне §r- раз в секунду\n§r  §l  §6Быстро §r- несколько раз в секунду\n§l  §cМгновенно §r- в реальном времени\n\n§c⚠§8 Чем больше сущностей, тем выше нагрузка.",
   "entity_model_features.config.vanilla_render": "Режим отображения ванильной модели",
   "entity_model_features.config.vanilla_render.tooltip": "пытается отрисовать ванильную модель рядом с кастомной для сравнения\n она не будет анимироваться и может встать немного странно",
-  "entity_model_features.title": "Функции моделей сущностей"
+  "entity_model_features.title": "Функции моделей сущностей",
+  "entity_model_features.config.debug_right_click.tooltip": "Если включено, при нажатии ПКМ по сущности\nв лог и чат будет выводиться отладочная информация EMf."
  },
  "entity_texture_features": {
   "config.entity_features.hide_button.tooltip": "Не показывает эту кнопку настроек в меню наборов ресурсов",
@@ -168,7 +168,9 @@
   "config.entity_texture_features.skin_features_enable_transparency.tooltip": "Включить поддержку частично прозрачных скинов.\nМаксимальная прозрачность ограничена до 60%,\nчтобы избежать злоупотребления этой функцией.\n\n§6ℹ§7 Прозрачность определяется самим файлом скина.",
   "config.entity_texture_features.skin_features_try_transparency_for_all.tooltip": "Попытаться включить прозрачность скинов у всех\nигроков, а не только у скинов формата ETF.\n\n§c⚠ §8Это отключает проверку полной прозрачности.",
   "config.entity_texture_features.special_emissive_settings.tooltip": "Эта категория существует отдельно, поскольку\nне все догадываются о принадлежности данных\nобъектов к сущностям.",
-  "config.entity_texture_features.texture_update_frequency.tooltip": "Частота обновления текстур мобов для\nотображения изменений в их свойствах,\nтаких как здоровье или возраст.\n\n§r §9Никогда §r- обновления отключены\n§r §aМедленно §r- раз в 3-5 секунд\n§r §eСредне §r- раз в секунду\n§r §6Быстро §r- несколько раз в секунду\n §cМгновенно §r- в реальном времени\n\n§c⚠§8 Чем больше мобов, тем выше нагрузка."
+  "config.entity_texture_features.texture_update_frequency.tooltip": "Частота обновления текстур мобов для\nотображения изменений в их свойствах,\nтаких как здоровье или возраст.\n\n§r §9Никогда §r- обновления отключены\n§r §aМедленно §r- раз в 3-5 секунд\n§r §eСредне §r- раз в секунду\n§r §6Быстро §r- несколько раз в секунду\n §cМгновенно §r- в реальном времени\n\n§c⚠§8 Чем больше мобов, тем выше нагрузка.",
+  "config.entity_texture_features.ignore_description": "Если это предупреждение или конфликт\nпроигнорировать, оно больше не будет\nвлиять на настройки ETF",
+  "config.entity_texture_features.player_skin_editor.coat_length.tooltip": "Выберите длину продолжения\nот 1 до 8"
  },
  "fdbosses": {
   "death.attack.malkuth_hellshaper": "%s был сожжён до сосульки ледяным огненным шаром",
@@ -186,20 +188,14 @@
   "info.goety.ice_axe": "Ломает ледяные блоки и роняет их."
  },
  "goety_revelation": {
-  "item.goety_revelation.apocalyptium_set.desc1": "§5Игнорирует §dурон от огня§5, §dмагический урон§5 и §dурон от взрыва§5.",
-  "tetra.material.gr_sky_wood_planks": "SkyWood",
-  "tetra.material.gr_sky_wood_planks.prefix": "SkyWood"
+  "item.goety_revelation.apocalyptium_set.desc1": "§5Игнорирует §dурон от огня§5, §dмагический урон§5 и §dурон от взрыва§5."
  },
  "goetydelight": {
-  "item.goetydelight.polarice": "polaRice",
   "tooltip.goetydelight.doll.doll_fox": "Кукла QiyeDuyu",
   "tooltip.goetydelight.doll.doll_lamiao": "Кукла mikumiku39super"
  },
- "guideme": {
-  "key.guideme.category": "GuideME"
- },
  "hexerei": {
-  "book.hexerei.intro_page_1.passage_1": " Добро пожаловать в очаровательный мир Hexerei, богатый и захватывающий опыт, наполненный мистическим очарованием! Если вы читаете эту книгу, значит, вы уже готовы окунуться в увлекательное путешествие по миру магии. Меня зовут JoeFoxe, и я создал этот мод, чтобы подарить вам незабываемые приключения.",
+  "book.hexerei.intro_page_1.passage_1": " Добро пожаловать в очаровательный мир Hexerei, богатый и захватывающий опыт, наполненный мистическим очарованием!\n\n  Если вы читаете эту книгу, значит, вы уже готовы окунуться в увлекательное путешествие по миру магии. Меня зовут JoeFoxe, и я создал этот мод, чтобы подарить вам незабываемые приключения.\n\nСоздатель: JoeFoxe",
   "book.hexerei.support_page_5.passage_2": "Создатель: JoeFoxe",
   "gui.jei.category.dipper.resultSeconds": " §l: %s сек.§r",
   "tooltip.hexerei.crow_flute_shift_1": "Способ управления воронами."
@@ -269,7 +265,8 @@
   "mahoutsukai.book.death_collection_eyes.name": "Мистические Глаза Жнеца Душ по",
   "mahoutsukai.book.drain_life_boundary.desc": "Круг высасывания жизни медленно высасывает жизнь с ближайших существ на расстоянии %%val2. За поглощенную жизнь - он восстанавливает владельцу жизнь, голод, и ману, в порядке зависящем от нужды заклинателя. %%n %%n %%val0 маны каждые %%val1 секунд(ы).",
   "mahoutsukai.book.rule_breaker.desc": "Получаемый заклинанием изменения вероятностей, кинжал контролирует вероятности заклинателя через Деленис и Модулюс кинжала. Модулюс задается при создании, Деленис в свою очередь увеличивается нажатием (Шифт +ПКМ). При нажатии (ПКМ) Нарушителем правил заклинатель получит эффект что вернет определенное случайное число при запрашивании игроком.",
-  "mahoutsukai.book.selective_displacement.desc": "Используйте свиток чтобу получить эффект. При активности нажмите на %%k0 чтобы поменятся местами с выбранным существом. Или зажмите кнопку чтобы выбрать два существа и поменять их местами.%%n%%nСуществует короткий кулдаун между заменами. %%val0 маны за использование."
+  "mahoutsukai.book.selective_displacement.desc": "Используйте свиток чтобу получить эффект. При активности нажмите на %%k0 чтобы поменятся местами с выбранным существом. Или зажмите кнопку чтобы выбрать два существа и поменять их местами.%%n%%nСуществует короткий кулдаун между заменами. %%val0 маны за использование.",
+  "mahoutsukai.book.power_consolidation2.desc": "Святой меч, Экскалибур, обладает рядом свойств. Во-первых, нежить и порочные существа будут бояться его и попытаются сбежать, лишь завидев. Во-вторых, зажатие ПКМ при взгляде на монстра «подтянет» заклинателя меча к нему. Используя клавишу %%k, меч может поражать таких монстров, с перезарядкой. Ну и что не менее важно, процесс Консолидации силы может быть проведен вновь, если меч заново зачаровать."
  },
  "mekanism": {
   "network.mekanism.chemical": "Химическая сеть"
@@ -290,7 +287,98 @@
  "minecraft": {
   "commands.version.header": "Информация о версии сервера:",
   "commands.version.stable.no": "stable = нет",
-  "commands.version.stable.yes": "stable = да"
+  "commands.version.stable.yes": "stable = да",
+  "addServer.hideAddress": "Скрыть адрес",
+  "advMode.allEntities": "Используйте «@e», чтобы выбрать все сущности",
+  "advMode.allPlayers": "Используйте «@a», чтобы выбрать всех игроков",
+  "advMode.nearestPlayer": "Используйте «@p», чтобы выбрать ближайшего игрока",
+  "advMode.randomPlayer": "Используйте «@r», чтобы выбрать случайного игрока",
+  "advMode.self": "Используйте «@s», чтобы выбрать исполнителя команды",
+  "commands.advancement.advancementNotFound": "Достижение с названием «%1$s» не найдено",
+  "createWorld.customize.custom.baseSize": "Базовая глубина",
+  "createWorld.customize.custom.biomeDepthOffset": "Смещение глубины биома",
+  "createWorld.customize.custom.biomeDepthWeight": "Вес глубины биома",
+  "createWorld.customize.custom.biomeScaleOffset": "Смещение масштаба биома",
+  "createWorld.customize.custom.biomeScaleWeight": "Вес масштаба биома",
+  "createWorld.customize.custom.biomeSize": "Размер биома",
+  "createWorld.customize.custom.center": "Центральная высота",
+  "createWorld.customize.custom.confirm1": "Это перезапишет текущие",
+  "createWorld.customize.custom.confirm2": "настройки, и отменить это будет нельзя.",
+  "createWorld.customize.custom.confirmTitle": "Внимание!",
+  "createWorld.customize.custom.coordinateScale": "Масштаб координат",
+  "createWorld.customize.custom.count": "Попыток спавна",
+  "createWorld.customize.custom.defaults": "По умолчанию",
+  "createWorld.customize.custom.depthNoiseScaleExponent": "Показатель масштаба шума глубины",
+  "createWorld.customize.custom.depthNoiseScaleX": "Масштаб шума глубины по X",
+  "createWorld.customize.custom.depthNoiseScaleZ": "Масштаб шума глубины по Z",
+  "createWorld.customize.custom.dungeonChance": "Число подземелий",
+  "createWorld.customize.custom.fixedBiome": "Биом",
+  "createWorld.customize.custom.heightScale": "Масштаб высоты",
+  "createWorld.customize.custom.lavaLakeChance": "Частота лавовых озёр",
+  "createWorld.customize.custom.lowerLimitScale": "Масштаб нижней границы",
+  "createWorld.customize.custom.mainNoiseScaleX": "Масштаб основного шума по X",
+  "createWorld.customize.custom.mainNoiseScaleY": "Масштаб основного шума по Y",
+  "createWorld.customize.custom.mainNoiseScaleZ": "Масштаб основного шума по Z",
+  "createWorld.customize.custom.maxHeight": "Макс. высота",
+  "createWorld.customize.custom.minHeight": "Мин. высота",
+  "createWorld.customize.custom.next": "Следующая страница",
+  "createWorld.customize.custom.page0": "Основные настройки",
+  "createWorld.customize.custom.page1": "Настройки руд",
+  "createWorld.customize.custom.page2": "Дополнительные настройки (только для опытных пользователей!)",
+  "createWorld.customize.custom.page3": "Расширенные настройки (только для опытных пользователей!)",
+  "createWorld.customize.custom.preset.caveChaos": "Хаос пещер",
+  "createWorld.customize.custom.preset.caveDelight": "Удовольствие пещерока",
+  "createWorld.customize.custom.preset.drought": "Засуха",
+  "createWorld.customize.custom.preset.goodLuck": "Удача",
+  "createWorld.customize.custom.preset.isleLand": "Страна островов",
+  "createWorld.customize.custom.preset.mountains": "Безумие гор",
+  "createWorld.customize.custom.preset.waterWorld": "Мир воды",
+  "createWorld.customize.custom.presets": "Шаблоны",
+  "createWorld.customize.custom.presets.title": "Настройка шаблонов мира",
+  "createWorld.customize.custom.prev": "Предыдущая страница",
+  "createWorld.customize.custom.randomize": "Случайно",
+  "createWorld.customize.custom.riverSize": "Размер рек",
+  "createWorld.customize.custom.seaLevel": "Уровень моря",
+  "createWorld.customize.custom.size": "Размер спавна",
+  "createWorld.customize.custom.spread": "Разброс высоты",
+  "createWorld.customize.custom.stretchY": "Растяжение по высоте",
+  "createWorld.customize.custom.upperLimitScale": "Масштаб верхней границы",
+  "createWorld.customize.custom.useCaves": "Пещеры",
+  "createWorld.customize.custom.useDungeons": "Подземелья",
+  "createWorld.customize.custom.useLavaLakes": "Лавовые озёра",
+  "createWorld.customize.custom.useLavaOceans": "Лавовые океаны",
+  "createWorld.customize.custom.useMansions": "Лесные особняки",
+  "createWorld.customize.custom.useMineShafts": "Шахты",
+  "createWorld.customize.custom.useMonuments": "Океанские монолиты",
+  "createWorld.customize.custom.useOceanRuins": "Океанские руины",
+  "createWorld.customize.custom.useRavines": "Овраги",
+  "createWorld.customize.custom.useStrongholds": "Крепости",
+  "createWorld.customize.custom.useTemples": "Храмы",
+  "createWorld.customize.custom.useVillages": "Деревни",
+  "createWorld.customize.custom.useWaterLakes": "Водные озёра",
+  "createWorld.customize.custom.waterLakeChance": "Частота водных озёр",
+  "disconnect.closed": "Соединение закрыто",
+  "disconnect.disconnected": "Сервер разорвал соединение",
+  "disconnect.kicked": "Вас исключили из игры",
+  "disconnect.loginFailed": "Не удалось войти",
+  "disconnect.overflow": "Переполнение буфера",
+  "disconnect.quitting": "Выход",
+  "menu.convertingLevel": "Преобразование мира",
+  "menu.generatingLevel": "Генерация мира",
+  "menu.generatingTerrain": "Построение рельефа",
+  "menu.loadingForcedChunks": "Загрузка принудительных чанков измерения %s",
+  "menu.loadingLevel": "Загрузка мира",
+  "menu.respawning": "Возрождение",
+  "merchant.current_level": "Текущий уровень торговца",
+  "merchant.next_level": "Следующий уровень торговца",
+  "options.customizeTitle": "Настройка генерации мира",
+  "realms.missing.module.error.text": "Сейчас не удалось открыть Realms, попробуйте позже",
+  "selectServer.title": "Выбор сервера",
+  "selectWorld.createDemo": "Играть в новый демо-мир",
+  "stat.minecraft.junk_fished": "Выловлено хлама",
+  "stat.minecraft.ring_bell": "Прозвенили в колокола",
+  "stat.minecraft.treasure_fished": "Выловлено сокровищ",
+  "stats.tooltip.type.statistic": "Статистика"
  },
  "modernfix": {
   "modernfix.option.mixin.perf.boost_worker_count": "Только 1.16. Удаляет жёсткое ограничение на количество рабочих потоков, как сделали Mojang'и 1.18."
@@ -316,21 +404,11 @@
  "projectvibrantjourneys": {
   "item.projectvibrantjourneys.fly_spawn_egg": "Яйцо призыва мухи"
  },
- "punchy": {
-  "punchy.tuning.property.off_x": "offX",
-  "punchy.tuning.property.off_y": "offY",
-  "punchy.tuning.property.pivot_x": "pivotX"
- },
  "refined_mod": {
   "item.refined_mod.flame_tongue_sword": "Пламенный язык"
  },
  "saintsdragons": {
   "text.autoconfig.saintsdragonsspawning.option.reactiveTerrainClearingOnDamage.@Tooltip": "Когда драконы ранены или им мешают, они ломают близлежащие мягкие блоки вокруг верхней части тела, чтобы освободиться. Это можно отключить, чтобы драконы не разрушали ландшафт (моб-грифинг)."
- },
- "smsn": {
-  "smsn.mod.immersiveengineering": "ImmersiveEngineering",
-  "smsn.mod.projecte": "ProjectE",
-  "smsn.mod.tenshilib": "TenshiLib"
  },
  "snuffles": {
   "snuffles.option.snuffles_weight.desc": "Вес появления сноффлов"
@@ -384,7 +462,6 @@
   "item.terramity.lucky_dice.desc3": "§e -Даёт способность §cистинного крита §eдля любого урона",
   "item.terramity.lucky_dice.desc4": "§e -§cИстинные криты §eдают ×1,66 урона с базовым шансом 20%, +10% за каждый уровень §aУдачи",
   "item.terramity.terramity_guidebook_icon.desc3": "§7/give @p patchouli:guide_book{\"patchouli:book\":\"terramity_guidebook\"}",
-  "item.terramity.terramity_guidebook_icon.description_2": "§7/give @p patchouli:guide_book{\"patchouli:book\":\"terramity_guidebook\"}",
   "item.terramity.sapphire_armor_chestplate": "Сапфировый нагрудник",
   "block.terramity.void_tile_slab": "Ступени из пустотной плитки",
   "advancements.angel_feather_advancement.descr": "Убейте ангела и соберите его перья."
@@ -554,20 +631,21 @@
   "linggango_tweaks.gacha.skip_hint": "[Пробел] [Ввод] [ЛКМ] — пропустить"
  },
  "bloodmagic": {
-  "block.bloodmagic.dungeon_metal": "Адский блок",
-  "guide.patchouli.bloodmagic.ritual_info.awakened_activation_crystal_link": "$(l:bloodmagic:rituals/activation_crystals#awakened)%s$(/l)",
-  "guide.patchouli.bloodmagic.ritual_info.counter_formatter": "$(br)%s%s$()"
+  "block.bloodmagic.dungeon_metal": "Адский блок"
  },
  "mysticalagriculture": {
   "item.mysticalagriculture.imperium_boots": "Империевые сапоги",
   "item.mysticalagriculture.prudentium_boots": "Прудентиевые сапоги",
-  "block.mysticalagriculture.soulstone_cobble_stairs": "Булыжниковые ступени из камня душ"
+  "block.mysticalagriculture.soulstone_cobble_stairs": "Булыжниковые ступени из камня душ",
+  "book.mysticalagriculture.entry.soulium_dagger.page.3": "Пассивно-настроенный соулиевый кинжал даёт дополнительные +50% душ с пассивных мобов.",
+  "book.mysticalagriculture.entry.soulium_dagger.page.4": "Врадебно-настроенный соулиевый кинжал даёт дополнительные +50% душ с враждебных мобов."
  },
  "somemoreblocks": {
   "block.somemoreblocks.mossy_end_stone_brick_stairs": "Ступени из замшелых эндерняковых кирпичей"
  },
  "alexscaves": {
-  "entity.alexscaves.magnetic_weapon": "Магнитное оружие"
+  "entity.alexscaves.magnetic_weapon": "Магнитное оружие",
+  "item.alexscaves.music_disc_fusion.desc": "Ninni — Слияние"
  },
  "createlazytick": {
   "createlazytick.error.filter_empty_hint": "Никакого фильтра не было. Пример формата: {name:mechanical_saw,value>50}. Если внутри фигурных скобок есть пробелы, заключите весь фильтр в дополнительную пару двойных кавычек."
@@ -576,7 +654,9 @@
   "enchantment.l2complements.safeguard.desc": "Если прочность предмета превышает 1, при повреждении он сохранит как минимум 1 единицу прочности."
  },
  "too_many_bows": {
-  "item.too_many_bows.wind_bow.tooltip.ability": "Способность: §bПорыв бури§r \n  • При попадании выпускает порыв ветра \n  • Отбрасывает врагов рядом \n  • Прямые попадания наносят небольшой магический урон"
+  "item.too_many_bows.wind_bow.tooltip.ability": "Способность: §bПорыв бури§r \n  • При попадании выпускает порыв ветра \n  • Отбрасывает врагов рядом \n  • Прямые попадания наносят небольшой магический урон",
+  "item.too_many_bows.wind_bow.tooltip.effect": "Попутный ветер: попадание по врагу или поверхности даёт\n • Скорость II на короткое время\n • Медленное падение, чтобы изменить положение в воздухе",
+  "item.too_many_bows.wind_bow.tooltip.legend": "\"Ветер не следует — он ведёт.\""
  },
  "bosses_of_mass_destruction": {
   "text.autoconfig.bosses_of_mass_destruction.option.gauntletConfig.attack": "Урон атаки",
@@ -587,7 +667,56 @@
   "effect.somakespells.blood_cut": "Кровавый порез",
   "spell.somakespells.blood_cut": "Кровавый порез"
  },
- "morerelics": {
-  "tooltip.relics.crown_of_the_legend.ability.never_die.stat.potency.value": "%1$s"
+ "meetyourfight": {
+  "item.meetyourfight.music_disc_magnum.desc": "Monkey Warhol — Магнум"
+ },
+ "soulsweapons": {
+  "item.soulsweapons.draugr_boss_disc.desc": "NoRestForWicked — Меч к мечу"
+ },
+ "traveloptics": {
+  "item.traveloptics.music_disc_169.desc": "GameTechBC — Эльдрич 169"
+ },
+ "undergarden": {
+  "item.undergarden.music_disc_limax_maximus.desc": "Screem — Limax Maximus"
+ },
+ "integrated_stronghold": {
+  "jukebox_song.integrated_stronghold.forlorn": "Cama — Одинокий",
+  "jukebox_song.integrated_stronghold.sight": "Cama — Зрение"
+ },
+ "particle_core": {
+  "particle_core.particle_core_config.byTypeReductions.desc": "§6Воздействие: среднее§r\n\nПозволяет уменьшить/отключить количество отдельных типов частиц. Например, если установить значение 'minecraft:smoke' равным 0.3, частицы дыма и костра будут появляться с частотой, равной 30% от их обычной.",
+  "particle_core.particle_core_config.disableParticles.desc": "§cВоздействие: ВЫСОКОЕ§r\n\n[true или нет] Полностью отключает все частицы на клиенте.",
+  "particle_core.particle_core_config.reduceAllChance.desc": "§aВоздействие: низкое§r\n\n[Значение от 0.0 до 1.0] Уменьшает количество частиц в режиме ALL. Например, значение 0.1 будет составлять 10% частиц. По сути, это выбор между ALL и DECREASED.",
+  "particle_core.particle_core_config.reduceDecreasedChance.desc": "§aВоздействие: низкое§r\n\n[Значение от 0.0 до 1.0] Уменьшает количество частиц в режиме DECREASED. Например, значение 0.1 будет составлять 10% частиц. По сути, это выбор между DECREASED и MINIMAL.",
+  "particle_core.particle_core_config.turnOffPotionParticlesV2.desc": "§aВоздействие: низкое§r\n\nОтключает частицы зелий в разной степени, в зависимости от выбранного параметра."
+ },
+ "eeeabsmobs": {
+  "item.eeeabsmobs.guardian_core.tip_1": "Удерживайте ПКМ, чтобы выпустить лазер, наносящий 5 базового урона плюс 1% от максимального здоровья цели.\nВо время использования лазер постоянно расходует прочность предмета, а когда предмет не используется, прочность автоматически восстанавливается в инвентаре"
+ },
+ "cookingforblockheads": {
+  "gui.cookingforblockheads:no_ingredients": "Не\\nхватает\\nингредиентов"
+ },
+ "jei": {
+  "jei.config.client.search.creativeTabSearchMode": "Творческая вкладка"
+ },
+ "punchy": {
+  "punchy.menu.action.jump": "Прыжок",
+  "punchy.menu.action.part.stage": "этап %s",
+  "punchy.menu.action.part.variation": "вариация %s",
+  "punchy.menu.blacklist.count": "%s предметов",
+  "punchy.menu.blacklist.more": "Ещё (%s)",
+  "punchy.menu.mix.group_detail": "%s, %s изменено",
+  "punchy.menu.narration.key": "клавиша",
+  "punchy.menu.narration.position": "%s из %s",
+  "punchy.menu.search.changed": "Изменено (%s)",
+  "punchy.menu.shell.profile": "Профиль: %s",
+  "punchy.menu.shell.undo_short": "Отменить (%s)"
+ },
+ "fullbrightnesstoggle": {
+  "fullbrightnesstoggle.key.togglebrightness": "Включить полную яркость"
+ },
+ "sophisticatedstorage": {
+  "block.sophisticatedstorage.barrel": "%s%sБочонок",
+  "block.sophisticatedstorage.chest": "%s%sСундук"
  }
 }

@@ -19,7 +19,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 
-DEFAULT_INSTANCE = "/home/ax/Documents/curseforge/minecraft/Instances/Linggango"
+DEFAULT_INSTANCE = "/home/ax/.local/share/gdlauncher_carbon/data/instances/Linggango/instance"
 
 
 def _instance() -> tuple[Path, str]:

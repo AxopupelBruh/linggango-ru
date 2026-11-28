@@ -252,8 +252,6 @@
  "§cDisabled Block. Dont use it!§r": "§cОтключённый блок. Не используйте его!§r",
  "§8Used in Smithing table. Tanks 10 durability damage for you. Stacks!": "§8Используется в кузнечном столе. Поглощает 10 ед. урона по прочности вместо вас. Складывается!",
  "§8Used in Smithing table. +0.5 attack damage per stone, up to +10.": "§8Используется в кузнечном столе. +0.5 урона при атаке за каждый камень, максимум +10.",
- " + concept + ": " + concept + , ",
- " + tag + ": " + tag + , ",
  " items, ": " предметов, ",
  " with modifiers": " с модификаторами",
  "dump_gear error x": "dump_gear ошибка x",

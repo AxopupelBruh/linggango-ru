@@ -37,10 +37,20 @@ from deepseek_backend import DeepSeekBackend  # noqa: E402
 
 PACK_FORMAT = 15  # 1.20.1
 
-# лут-таблицы, где внутри сидят книги
+# Лут-таблицы, где внутри сидят книги.
+#
+# ВАЖНО про ATi Structures: в моде лежат ДВА файла —
+#   data/ati_structures/loot_table/chests/library.json   (ед. число — мёртвый путь)
+#   data/ati_structures/loot_tables/chests/library.json  (мн. число — рабочий)
+# MC 1.20.1 читает только `loot_tables/`, поэтому:
+#   * мёртвый файл с 40 страницами «ABOUT THIS GAME …» в игре не появляется
+#     никогда — это остаток автора мода, а не контент сборки;
+#   * рабочий файл отдаёт сундук с лутом и ОДНОСТРАНИЧНОЙ книгой, текст которой
+#     зашифрован подстановочным алфавитом («Ancient Babylonian Script»).
+#     Это загадка, а не непереведённый текст: расшифровывать её нельзя, а
+#     перевод сломал бы саму загадку.
+# Поэтому ATi в датапак не входит: переводить там нечего.
 TARGETS = [
-    ("ATi Structures V1.4.7.jar",
-     "data/ati_structures/loot_table/chests/library.json"),
     ("irons_spellbooks-1.20.1-3.15.6.jar",
      "data/irons_spellbooks/loot_tables/chests/citadel/citadel_tomes.json"),
 ]

@@ -21,18 +21,83 @@ from collections import defaultdict
 from pathlib import Path
 
 
-def _read_json(path: Path):
+def strip_jsonc(text: str) -> str:
+    """Убирает JSONC-комментарии, не задевая содержимое строк.
+
+    Minecraft читает lang-файлы в ленивом режиме (Gson JsonParser.parseReader
+    включает lenient), поэтому комментарий `//enchants` в en_us.json мода —
+    для игры обычное дело. Наш строгий json.loads такой файл отвергал, и весь
+    namespace мода выпадал из сборки: в игре оставался английский.
+    """
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    in_str = False
+    esc = False
+    while i < n:
+        ch = text[i]
+        if in_str:
+            out.append(ch)
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+            i += 1
+            continue
+        if ch == '"':
+            in_str = True
+            out.append(ch)
+            i += 1
+            continue
+        if ch == "/" and i + 1 < n:
+            nxt = text[i + 1]
+            if nxt == "/":
+                i += 2
+                while i < n and text[i] not in "\r\n":
+                    i += 1
+                continue
+            if nxt == "*":
+                i += 2
+                while i + 1 < n and not (text[i] == "*" and text[i + 1] == "/"):
+                    i += 1
+                i += 2
+                continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def lenient_json(text: str):
+    """Разбор JSON так, как это делает игра.
+
+    Gson-lenient принимает:
+      * комментарии `//` и `/* */`;
+      * «сырые» управляющие символы внутри строк.
+
+    и НЕ принимает висячие запятые — их игра тоже отвергает, поэтому такие
+    файлы считаются битыми (см. poisoned_namespaces).
+    """
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return json.loads(text)
+    except Exception:
+        pass
+    try:
+        # strict=False разрешает управляющие символы внутри строк
+        return json.loads(strip_jsonc(text), strict=False)
     except Exception:
         return None
+
+
+def _read_json(path: Path):
+    return lenient_json(path.read_text(encoding="utf-8"))
 
 
 def _read_zip_json(z: zipfile.ZipFile, name: str):
-    try:
-        return json.loads(z.read(name).decode("utf-8"))
-    except Exception:
-        return None
+    # errors="replace" — как InputStreamReader в Java: нечитаемые байты
+    # заменяются, а не роняют весь файл.
+    return lenient_json(z.read(name).decode("utf-8-sig", errors="replace"))
 
 
 def _clean(data) -> dict[str, str]:

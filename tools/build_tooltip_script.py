@@ -38,11 +38,41 @@ HEADER = """// =================================================================
 // их можно достать офлайн и добавить в словарь.
 // ===========================================================================
 
-var Component = null
+// Фабрика компонентов. Не затеняем KubeJS-глобальный Component;
+// сырой класс держим отдельно как запасной путь.
+var ComponentCls = null
 try {
-  Component = Java.loadClass('net.minecraft.network.chat.Component')
+  ComponentCls = Java.loadClass('net.minecraft.network.chat.Component')
 } catch (e) {
-  Component = null
+  ComponentCls = null
+}
+
+// Создать компонент-литерал. Возвращает null, если ни один путь не сработал.
+function literalNode(ru) {
+  try {
+    if (typeof Component !== 'undefined' && Component && Component.literal) {
+      var c = Component.literal(ru)
+      if (c !== null && c !== undefined) return c
+    }
+  } catch (e) { /* пробуем сырой класс */ }
+  try {
+    if (ComponentCls !== null) {
+      var c2 = ComponentCls.literal(ru)
+      if (c2 !== null && c2 !== undefined) return c2
+    }
+  } catch (e) { /* нет */ }
+  return null
+}
+
+function withStyle(node, style) {
+  if (node === null) return null
+  try { node.setStyle(style) } catch (e) { /* оставляем без стиля */ }
+  return node
+}
+
+function componentAvailable() {
+  try { if (typeof Component !== 'undefined' && Component && Component.literal) return true } catch (e) {}
+  return ComponentCls !== null
 }
 
 var RU_SEEN = {}
@@ -86,22 +116,20 @@ function report(text) {
   console.info('[RU-TT] ' + text)
 }
 
-// Переводит один компонент. Возвращает новый компонент или null,
-// если переводить нечего.
+// Переводит один компонент. Возвращает объект { node, translated, matched }:
+//   node      — новый компонент (или null, если возвращать нечего)
+//   translated — была ли реально выполнена замена (целиком или в кусочках)
+//   matched    — есть ли перевод в словаре (даже если компонент не создать)
+// Сам по себе НИЧЕГО не пишет в лог: о решении пишет вызывающий код.
 function translateComponent(c) {
   var s = c.getString()
   var ru = ruOf(s)
-  if (ru !== null) {
-    if (Component === null) return null
-    try {
-      return Component.literal(ru).setStyle(c.getStyle())
-    } catch (e) {
-      try {
-        return Component.literal(ru)
-      } catch (e2) {
-        return null
-      }
-    }
+  var can = componentAvailable()
+
+  // Целиком переводится?
+  if (ru !== null && can) {
+    var node = withStyle(literalNode(ru), c.getStyle())
+    if (node !== null) return { node: node, translated: true, matched: true }
   }
 
   // строка могла быть собрана из кусочков (siblings)
@@ -119,24 +147,28 @@ function translateComponent(c) {
       count = 0
     }
   }
-  if (count > 0) {
+  var translatedSibling = false
+  if (count > 0 && can) {
     for (var j = 0; j < count; j++) {
       var sc = sibs.get(j)
       if (sc === null || sc === undefined) continue
       var ss = sc.getString()
       var sru = ruOf(ss)
-      if (sru !== null && Component !== null) {
-        try {
-          sibs.set(j, Component.literal(sru).setStyle(sc.getStyle()))
-        } catch (e) {
-          /* оставляем как есть */
+      if (sru !== null) {
+        var snode = withStyle(literalNode(sru), sc.getStyle())
+        if (snode !== null) {
+          try { sibs.set(j, snode); translatedSibling = true } catch (e) { /* оставляем как есть */ }
         }
-      } else if (looksEnglish(ss)) {
-        report(ss)
       }
     }
   }
-  return null
+
+  return {
+    node: null,
+    translated: translatedSibling,
+    matched: ru !== null || translatedSibling,
+    fullMatched: ru !== null
+  }
 }
 
 ItemEvents.tooltip(function (event) {
@@ -144,12 +176,14 @@ ItemEvents.tooltip(function (event) {
     try {
       for (var i = 0; i < lines.size(); i++) {
         var c = lines.get(i)
-        var nu = translateComponent(c)
-        if (nu !== null) {
-          lines.set(i, nu)
-        } else {
+        var res = translateComponent(c)
+        if (res.node !== null) {
+          lines.set(i, res.node)
+        }
+        // Пишем в лог только реально непереведённые строки.
+        if (!res.matched && !res.translated) {
           var s = c.getString()
-          if (looksEnglish(s)) report(s)
+          if (looksEnglish(s) && ruOf(s) === null) report(s)
         }
       }
     } catch (e) {

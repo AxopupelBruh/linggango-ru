@@ -23,6 +23,7 @@ from brands import restore_brands  # noqa: E402
 from lang_json import load_lang_json  # noqa: E402
 from lang_sources import (  # noqa: E402
     dir_lang,
+    lenient_json,
     load_mploc_snapshot,
     mod_lang,
     mod_namespaces,
@@ -119,6 +120,127 @@ def args_broken(ru: str, en: str) -> bool:
     return placeholder_signature(ru) != placeholder_signature(en)
 
 
+def poisoned_namespaces(mods_dir: Path) -> dict[str, str]:
+    """Неймспейсы, чей ru_ru.json мода не парсится.
+
+    Minecraft ловит исключение парсинга на уровне namespace: один битый файл
+    отбрасывает ВСЮ локализацию этого namespace — включая наш валидный файл,
+    лежащий в том же namespace и правее в стеке. Игрок видит английский.
+
+    Такие переводы надо держать в другом, заведомо исправном namespace.
+    """
+    out: dict[str, str] = {}
+    for jar in sorted(mods_dir.glob("*.jar")):
+        try:
+            z = zipfile.ZipFile(jar)
+        except Exception:
+            continue
+        for name in z.namelist():
+            if not (name.startswith("assets/") and name.endswith("/lang/ru_ru.json")):
+                continue
+            ns = name.split("/")[1]
+            try:
+                # lenient_json повторяет поведение игры (Gson-lenient):
+                # комментарии и управляющие символы внутри строк допустимы,
+                # висячие запятые — нет. utf-8-sig: Gson пропускает BOM
+                # (U+FEFF) как пробел, поэтому файл с BOM в игре читается
+                # нормально.
+                if lenient_json(z.read(name).decode("utf-8-sig")) is None:
+                    raise ValueError("нечитаемый JSON")
+            except Exception as exc:
+                out.setdefault(ns, f"{jar.name}: {exc}")
+    return out
+
+
+def canonicalize_lang_files(out: Path, kj_by_ns: dict[str, dict[str, str]],
+                            en_by_ns: dict[str, dict[str, str]],
+                            vanilla_keys: set[str],
+                            poisoned: dict[str, str]) -> tuple[int, int]:
+    """Один ключ — один файл, и значения совпадают с паком KubeJS.
+
+    Карта переводов в Minecraft ГЛОБАЛЬНАЯ: если один ключ лежит в двух
+    namespace-файлах, побеждает тот namespace, который обработан позже, а
+    порядок namespace'ов задаёт HashMap — то есть по сути случайно. Дубли
+    делают текст в игре нестабильным (и зависящим от состава паков).
+
+    Здесь:
+      * ключ остаётся в одном-единственном файле (владелец — namespace,
+        у которого этот ключ есть в en_us; для описаний зачарований —
+        `enchdesc`, как у пака KubeJS);
+      * если ключ есть и в паке KubeJS, берётся ИМЕННО его значение: иначе
+        выигрыш всё равно остался бы случайным.
+    """
+    files: dict[str, dict[str, str]] = {}
+    for path in sorted(out.glob("assets/*/lang/ru_ru.json")):
+        ns = path.parts[-3]
+        try:
+            files[ns] = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            files[ns] = {}
+
+    # ключ → (значение, namespace) из пака KubeJS
+    kj_value: dict[str, str] = {}
+    kj_ns: dict[str, str] = {}
+    for ns, d in kj_by_ns.items():
+        for key, val in d.items():
+            kj_value.setdefault(key, val)
+            kj_ns.setdefault(key, ns)
+
+    # кто владеет ключом: namespace, где ключ есть в en_us мода
+    owners: dict[str, list[str]] = defaultdict(list)
+    for ns, d in en_by_ns.items():
+        if ns in poisoned:
+            continue  # этот namespace в игре не читается — владеть он не может
+        for key in d:
+            owners[key].append(ns)
+
+    moved = 0
+    changed = 0
+    # все вхождения ключа: ключ → [(namespace, значение), …]
+    entries: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    for ns, d in files.items():
+        for key, val in d.items():
+            entries[key].append((ns, val))
+
+    canon: dict[str, dict[str, str]] = defaultdict(dict)
+    for key, lst in sorted(entries.items()):
+        vals = dict(lst)
+        if key in vanilla_keys:
+            # ванильный ключ живёт только в файле minecraft
+            target = "minecraft"
+            value = vals.get("minecraft", lst[0][1])
+        elif key in kj_value:
+            # ключ есть и в паке KubeJS: значение обязано совпадать,
+            # иначе победитель зависит от порядка namespace'ов
+            target = kj_ns[key]
+            value = kj_value[key]
+        else:
+            own = owners.get(key)
+            target = own[0] if own else lst[0][0]
+            value = vals.get(target, lst[0][1])
+        if target != lst[0][0]:
+            moved += 1
+        if value != vals.get(lst[0][0]):
+            changed += 1
+        canon[target][key] = value
+
+    # переписываем файлы: в каждом — только его канонические ключи
+    for ns in list(files):
+        path = out / "assets" / ns / "lang" / "ru_ru.json"
+        if canon.get(ns):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(canon[ns], ensure_ascii=False, indent=1),
+                            encoding="utf-8")
+        elif ns != "minecraft":
+            path.unlink(missing_ok=True)
+    for ns, d in canon.items():
+        if ns not in files:
+            path = out / "assets" / ns / "lang" / "ru_ru.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    return moved, changed
+
+
 def pick_from_chain(src: list[dict[str, str]], key: str, en_val: str,
                     skip: str | None = None) -> str | None:
     """Берёт перевод ключа из следующего источника, если текущий битый.
@@ -147,7 +269,9 @@ def pick_from_chain(src: list[dict[str, str]], key: str, en_val: str,
 
 def build_lang_files(out: Path, translations: dict[str, str],
                      stale_fix: dict[str, str] | None = None,
-                     polish_fix: dict[str, str] | None = None) -> tuple[int, int]:
+                     polish_fix: dict[str, str] | None = None,
+                     poisoned: dict[str, str] | None = None,
+                     rescue: dict[str, str] | None = None) -> tuple[int, int]:
     """Пишет assets/<ns>/lang/ru_ru.json.
 
     ВАЖНО: в Minecraft файл языка ресурспака ЗАМЕНЯЕТ файл мода целиком
@@ -159,7 +283,8 @@ def build_lang_files(out: Path, translations: dict[str, str],
     en_by_ns, ru_by_ns = mod_lang(MODS)
     build_ns = mod_namespaces(MODS)
 
-    kubejs_ru = dir_lang(ROOT / "kubejs" / "assets")
+    # dir_lang ждёт каталог, ВНУТРИ которого лежит assets/
+    kubejs_ru = dir_lang(ROOT / "kubejs")
     serilum_ru = dir_lang(ROOT / "data" / "serilum" / "translations")
 
     # Чужие локализации — только для модов, которые есть в сборке.
@@ -323,6 +448,15 @@ def build_lang_files(out: Path, translations: dict[str, str],
                     changed += 1
         if not changed and not must_write:
             continue
+        if poisoned and ns in poisoned:
+            # namespace мода отбрасывается целиком (битый ru_ru.json мода) —
+            # наш файл в этом namespace игра не прочитает. Переносим ключи
+            # в заведомо исправный namespace.
+            if rescue is not None:
+                for key, val in merged.items():
+                    if key not in rescue:
+                        rescue[key] = val
+            continue
         path = out / "assets" / ns / "lang" / "ru_ru.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(merged, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -418,8 +552,10 @@ def build_patchouli(out: Path, translations: dict[str, str],
             z = zipfile.ZipFile(jar)
         except Exception:
             continue
-        # какие страницы уже имеют ru_ru — только их не трогаем
-        has_ru = set()
+        # какие страницы уже имеют ru_ru — только их не трогаем.
+        # НО: если у мода ru_ru короче en_us (мод отдаёт не все страницы),
+        # страницы теряются — тогда собираем свой файл по en_us.
+        has_ru: dict[tuple[str, str, str], int] = {}
         for name in z.namelist():
             if "patchouli_books" not in name:
                 continue
@@ -428,7 +564,12 @@ def build_patchouli(out: Path, translations: dict[str, str],
                 continue
             i = parts.index("patchouli_books")
             if len(parts) > i + 2 and parts[i + 2] == "ru_ru":
-                has_ru.add((parts[i - 1], parts[i + 1], "/".join(parts[i + 3:])))
+                key = (parts[i - 1], parts[i + 1], "/".join(parts[i + 3:]))
+                try:
+                    pages = load_lang_json(z.read(name)).get("pages")
+                    has_ru[key] = len(pages) if isinstance(pages, list) else 0
+                except Exception:
+                    has_ru[key] = 0
         for name in z.namelist():
             if "patchouli_books" not in name or not name.endswith(".json"):
                 continue
@@ -441,11 +582,15 @@ def build_patchouli(out: Path, translations: dict[str, str],
                 continue
             ns, book = parts[i - 1], parts[i + 1]
             rel = Path(*parts[i + 3:]) if len(parts) > i + 3 else Path(name.split("/")[-1])
-            if (ns, book, rel.as_posix()) in has_ru:
-                continue
             try:
                 data = load_lang_json(z.read(name))
             except Exception:
+                continue
+            en_pages = data.get("pages")
+            en_len = len(en_pages) if isinstance(en_pages, list) else None
+            ru_len = has_ru.get((ns, book, rel.as_posix()))
+            if ru_len is not None and (en_len is None or ru_len >= en_len):
+                # у мода есть свой ru_ru, и он не короче оригинала — берём его
                 continue
 
             def walk(node):
@@ -484,21 +629,129 @@ def build_patchouli(out: Path, translations: dict[str, str],
     return books, fields
 
 
+# макросы Patchouli: их состав задаёт структуру страницы. Потеря макроса —
+# это потеря ссылки на предмет, на закладку или целого абзаца.
+MACRO_CODES = ("item", "thing", "effect", "aura", "blood", "keybind", "lore",
+               "t", "c", "l", "li", "li2", "br", "br2", "p", "bold", "italic",
+               "italics", "obf", "clear", "reset", "playername", "command")
+
+
+def macro_signature(text: str) -> tuple:
+    """Сколько каких макросов в строке — сравниваем перевод с оригиналом."""
+    out = []
+    for code in MACRO_CODES:
+        n = len(re.findall(r"\$\(" + re.escape(code) + r"(?:\)|:|\[)", text))
+        if n:
+            out.append((code, n))
+    out.append(("img", text.count("![")))
+    return tuple(sorted(out))
+
+
+def repair_book_macros(out: Path, translations: dict[str, str],
+                       labels: dict[str, str] | None = None) -> int:
+    """Возвращает макросы, потерянные чужим переводом страницы.
+
+    Чужой перевод (мода или чужого пака) бывает переведён от ДРУГОЙ версии
+    en_us: тогда в нём меньше макросов — пропадает ссылка на предмет или
+    целый абзац. Наш перевод (`work/patchouli_ru.json`) сделан от текущего
+    оригинала, поэтому, если у него структура совпадает с en_us, а у чужого
+    перевода — нет, берём наш.
+    """
+    labels = labels or {}
+    if not translations:
+        return 0
+    # en_us всех книг сборки — по путям внутри jar-ов
+    en_files: dict[str, dict] = {}
+    for jar in sorted(MODS.glob("*.jar")):
+        try:
+            z = zipfile.ZipFile(jar)
+        except Exception:
+            continue
+        for name in z.namelist():
+            if "/patchouli_books/" not in name or "/en_us/" not in name:
+                continue
+            if not name.endswith(".json"):
+                continue
+            try:
+                data = load_lang_json(z.read(name))
+            except Exception:
+                continue
+            en_files[name] = data
+    fixed = 0
+    for path in sorted(out.glob("assets/*/patchouli_books/*/ru_ru/**/*.json")):
+        rel = path.relative_to(out).as_posix()
+        en_name = rel.replace("/ru_ru/", "/en_us/")
+        en_data = en_files.get(en_name)
+        if not en_data:
+            continue
+        try:
+            ru_data = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        en_pages = en_data.get("pages")
+        ru_pages = ru_data.get("pages")
+        if not isinstance(en_pages, list) or not isinstance(ru_pages, list):
+            continue
+        changed = False
+        for i, en_page in enumerate(en_pages):
+            if i >= len(ru_pages):
+                break
+            en_text = en_page.get("text") if isinstance(en_page, dict) else None
+            ru_page = ru_pages[i]
+            if not isinstance(en_text, str) or not isinstance(ru_page, dict):
+                continue
+            ru_text = ru_page.get("text")
+            if not isinstance(ru_text, str):
+                continue
+            ours = translations.get(en_text)
+            if not ours or not ours.strip():
+                continue
+            sig_en = macro_signature(en_text)
+            if macro_signature(ours) != sig_en:
+                continue  # наш перевод тоже не совпадает по структуре
+            if macro_signature(ru_text) == sig_en and ru_text.strip():
+                continue  # у чужого перевода структура в порядке
+            ru_page["text"] = apply_labels(ours, labels)
+            changed = True
+            fixed += 1
+        if changed:
+            path.write_text(json.dumps(ru_data, ensure_ascii=False, indent=1),
+                            encoding="utf-8")
+    return fixed
+
+
 def adopt_foreign_books(out: Path) -> int:
     """Забирает переведённые книги из чужого пака (MPLOCmods).
-
     Чужой пак мы убираем из списка — значит его книги должны быть у нас.
     Берём только то, чего у нас нет, и только для модов, что есть в сборке.
+
+    Файл ru_ru берём только если в моде есть соответствующий en_us: иначе
+    запись никогда не загрузится (Patchouli строит книгу по en_us), то есть
+    это просто мёртвый груз.
     """
     pack = ROOT / "resourcepacks" / "MPLOCmods.zip"
     if not pack.exists():
         return 0
     build_ns = mod_namespaces(MODS)
     prefixes = tuple(f"assets/{ns}/" for ns in sorted(build_ns))
+    # какие книги реально есть в сборке (по en_us)
+    real: set[str] = set()
+    for jar in sorted(MODS.glob("*.jar")):
+        try:
+            z = zipfile.ZipFile(jar)
+        except Exception:
+            continue
+        for name in z.namelist():
+            if re.match(r"assets/[^/]+/patchouli_books/[^/]+/en_us/", name):
+                real.add(name)
     copied = 0
     for name, data in pack_assets(pack, prefixes).items():
         if "/patchouli_books/" not in name and "/tips/" not in name:
             continue
+        if "/ru_ru/" in name:
+            en_name = name.replace("/ru_ru/", "/en_us/")
+            if en_name not in real:
+                continue  # в моде такой страницы нет — файл не загрузится
         target = out / name
         if target.exists():
             continue
@@ -657,6 +910,13 @@ def main():
     stage.mkdir(parents=True)
 
     mod_ru = load_ru("mods")
+    # Неймспейсы, чей ru_ru.json мода не парсится: игра отбрасывает их
+    # целиком, поэтому наши переводы для них уезжают в другой namespace.
+    poisoned = poisoned_namespaces(MODS)
+    if poisoned:
+        for ns, why in sorted(poisoned.items()):
+            print(f"битый ru_ru у мода ({ns}) — переводы переезжают: {why}")
+    rescue: dict[str, str] = {}
     # Свежий перевод строк, где чужой ru_ru.json в jar отстал от en_us.
     stale_fix = {}
     sf_path = WORK / "stale_fix_ru.json"
@@ -669,7 +929,8 @@ def main():
     if pf_path.exists():
         polish_fix = json.loads(pf_path.read_text(encoding="utf-8"))
         print(f"дошлифовка: {len(polish_fix)}")
-    files, keys = build_lang_files(stage, mod_ru, stale_fix, polish_fix)
+    files, keys = build_lang_files(stage, mod_ru, stale_fix, polish_fix,
+                                   poisoned=poisoned, rescue=rescue)
     print(f"lang-файлов: {files}, ключей: {keys}")
 
     po_ru = load_ru("patchouli")
@@ -686,6 +947,13 @@ def main():
     if adopted:
         print(f"книг из чужого пака: {adopted}")
 
+    # Чужой перевод страницы мог быть сделан от старой версии en_us — тогда
+    # в нём меньше макросов (потеряны ссылки на предмет и абзацы). Возвращаем
+    # наш перевод там, где его структура совпадает с оригиналом.
+    repaired = repair_book_macros(stage, po_ru, labels)
+    if repaired:
+        print(f"страниц с восстановленными макросами: {repaired}")
+
     write_pack_mcmeta(stage)
 
     # Иконки шрифтов: наш пак последний, поэтому его default.json — итоговый.
@@ -700,15 +968,34 @@ def main():
     # «сырые» rarity.*, зачарования без перевода). Кладём в отдельный
     # namespace: lang-ключи в Minecraft глобальные, поэтому файл не задевает
     # переводы модов, но закрывает недостающие строки.
+    # Сюда же едут переводы namespace'ов с битым ru_ru.json у мода.
     extra_path = WORK / "lang_extra.json"
+    extra = {}
     if extra_path.exists():
         extra = json.loads(extra_path.read_text(encoding="utf-8"))
-        if extra:
-            p = stage / "assets" / "linggango_ru" / "lang" / "ru_ru.json"
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(json.dumps(extra, ensure_ascii=False, indent=1),
-                         encoding="utf-8")
-            print(f"доп. ключей: {len(extra)} (assets/linggango_ru/lang/ru_ru.json)")
+    rescue_file = stage / "assets" / "linggango_ru" / "lang" / "ru_ru.json"
+    combined: dict[str, str] = {}
+    for key, val in rescue.items():
+        combined.setdefault(key, val)
+    for key, val in extra.items():
+        combined.setdefault(key, val)
+    if combined:
+        rescue_file.parent.mkdir(parents=True, exist_ok=True)
+        rescue_file.write_text(json.dumps(combined, ensure_ascii=False, indent=1),
+                               encoding="utf-8")
+        print(f"доп. ключей: {len(extra)} + спасённых {len(rescue)} "
+              f"(assets/linggango_ru/lang/ru_ru.json)")
+
+    # Один ключ — один файл. Иначе карта I18n (она глобальная) отдаёт
+    # случайный из дублей, и текст в игре зависит от порядка namespace'ов.
+    vanilla_keys = set()
+    vpath = WORK / "vanilla_ru_ru.json"
+    if vpath.exists():
+        vanilla_keys = set(json.loads(vpath.read_text(encoding="utf-8")))
+    moved, changed = canonicalize_lang_files(stage, dir_lang(ROOT / "kubejs"),
+                                              mod_lang(MODS)[0], vanilla_keys, poisoned)
+    print(f"дублей разведено: {moved} ключей перенесено, {changed} значений "
+          f"приведено к пакету KubeJS")
 
     zip_path = ROOT / "resourcepacks" / f"{PACK_NAME}.zip"
     zip_pack(stage, zip_path)
