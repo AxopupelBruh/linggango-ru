@@ -2,7 +2,7 @@
 
 Архив распаковывается прямо в папку инстанса сборки:
 
-    linggango-ru-v6.6.6.zip
+    linggango-ru-v6.7.0.zip
     └── linggango-ru/
         ├── УСТАНОВКА.md
         ├── install.sh
@@ -15,8 +15,8 @@
 
 Запуск:
 
-    python3 build_release_archive.py                # → release/linggango-ru-v6.6.6.zip
-    python3 build_release_archive.py --version 6.6.6 --build V6.6.6cf
+    python3 build_release_archive.py                # → release/linggango-ru-v6.7.0.zip
+    python3 build_release_archive.py --version 6.7.0 --build V6.7.0cf
 """
 from __future__ import annotations
 
@@ -31,8 +31,8 @@ REPO = HERE.parent
 INSTALL = REPO / "install"
 OUT_DIR = REPO / "release"
 
-DEFAULT_VERSION = "6.6.6"
-DEFAULT_BUILD = "V6.6.6cf"
+DEFAULT_VERSION = "6.7.0"
+DEFAULT_BUILD = "V6.7.0cf"
 
 INSTALL_SH = """#!/usr/bin/env bash
 # Установка русского перевода Linggango в папку инстанса сборки.
@@ -91,6 +91,11 @@ def build(version: str, build_name: str) -> Path:
         (stage / "УСТАНОВКА.md").write_text(
             "# Установка\n\nСкопируй папку install/ в корень инстанса сборки.\n",
             encoding="utf-8")
+
+    # README в корень архива: чтобы версия сборки была видна сразу после распаковки.
+    main_readme = REPO / "README.md"
+    if main_readme.exists():
+        shutil.copy2(main_readme, stage / "README.md")
 
     archive = OUT_DIR / f"linggango-ru-v{version}.zip"
     if archive.exists():

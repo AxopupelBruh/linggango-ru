@@ -48,8 +48,62 @@ python3 audit_terms.py                       # разнобой терминов
 
 # 6. публикация
 python3 publish_release.py --push            # собрать и залить репозиторий
-python3 build_release_archive.py             # → release/linggango-ru-v6.6.6.zip
+python3 build_release_archive.py             # → release/linggango-ru-v6.7.0.zip
 ```
+
+## Обновление под новую сборку
+
+Когда автор обновил сборку, перевод надо пересобрать под новый набор модов.
+Отдельный конвейер для этого — он не трогает старый инстанс:
+
+```bash
+NEW=~/.local/share/gdlauncher_carbon/data/instances/Linggango1/instance
+OLD=~/.local/share/gdlauncher_carbon/data/instances/Linggango/instance
+WS=~/.../linggango/workspace
+
+# 1. что изменилось и каких строк не хватает
+python3 extract_update_strings.py \
+  --instance "$NEW" --old-instance "$OLD" \
+  --old-quests "$WS/backup/quests_original" --out "$WS/work"
+#   → work/mods_new.json, work/quests_new.json, work/reuse.json, work/*_gap.json
+
+# 2. перевод через MiniMax M3.1 Flash (аккаунты mm, параллельно)
+./run_translate_parallel.sh mods_new 7          # шарды по аккаунтам
+./run_translate_parallel.sh quests_new 14
+python3 merge_states.py quests_new              # собрать состояния воркеров
+python3 make_retry_source.py quests_new         # отклонённые → на повтор
+python3 manual_fix_untranslated.py              # бренды и форматы вручную
+
+# 3. влить в словари и применить
+python3 apply_translations.py                   # → work/*_ru.json и data/
+python3 fix_zwnj_new_build.py                   # ZWNJ по новому оригиналу
+LINGGANGO_INSTANCE="$NEW" LGQ_BACKUP="$WS/backup/quests_original_new" \
+  python3 apply_quests.py                       # квесты + обратная шифровка
+
+# 4. пересборка и деплой
+LINGGANGO_INSTANCE="$NEW" python3 build_resourcepack.py
+LINGGANGO_INSTANCE="$NEW" python3 build_tooltip_script.py
+LINGGANGO_INSTANCE="$NEW" python3 fix_books.py build
+python3 deploy_to_instance.py                   # пак, скрипты, options.txt
+```
+
+### Перевод через `mm run`
+
+Вместо DeepSeek/Google используется локальная модель через аккаунты `mm`:
+
+```bash
+python3 probe_api.py                 # проверить, что API отвечает
+python3 translate_via_mcode.py --source quests_new --limit 1   # один чанк
+./run_translate_parallel.sh quests_new 14                      # параллельно
+```
+
+Каждый ответ валидируется: число переводов, плейсхолдеры `%s`/`%d`, `§`-коды
+и теги `<grad>`/`<shadow>`. Что не сошлось — возвращается в очередь.
+Состояние лежит в `work/mm_state_<source>_w<аккаунт>_<шард>.json`,
+поэтому прерванный процесс продолжается с докачкой.
+
+> ⚠️ Пак, KubeJS-скрипт и квесты читаются игрой **при старте клиента** —
+> после замены файлов нужен перезапуск игры.
 
 ## Как устроен сборщик ресурспака
 

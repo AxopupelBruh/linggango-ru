@@ -22,7 +22,8 @@ CHUNK = 200  # строк за один проход translate_many
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", required=True,
-                    choices=["quests", "kubejs", "mods", "patchouli", "extra"])
+                    choices=["quests", "kubejs", "mods", "patchouli", "extra",
+                             "mods_new", "quests_new"])
     ap.add_argument("--out", default="", help="имя выходного файла (work/<out>.json)")
     ap.add_argument("--backend", default="deepl", choices=["deepl", "google"])
     ap.add_argument("--limit", type=int, default=0, help="0 = без ограничения")

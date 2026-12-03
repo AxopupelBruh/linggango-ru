@@ -94,6 +94,10 @@ TOOL_KEEP = (
     "tr_engine.py", "translate_runtime_missing.py", "translate_ui_deepseek.py",
     "translate_stale_jar.py", "fix_polish.py",
     "verify.py", "verify_all.py", "verify_pack.py", "verify_quests.py",
+    "apply_translations.py", "deploy_to_instance.py",
+    "extract_update_strings.py", "fix_zwnj_new_build.py",
+    "make_retry_source.py", "manual_fix_untranslated.py", "merge_states.py",
+    "probe_api.py", "translate_via_mcode.py",
 )
 
 TOOL_SKIP = {"generated_ru_tooltip_translator.js"}
