@@ -291,6 +291,25 @@ def main() -> int:
         print(f"  {dst}")
     else:
         print(f"  НЕТ {BOOKS_PACK}")
+    print("конфиг collections_of_optimizations (фикс краша на старте):")
+    cfg_src = REPO / "install/config/collections_of_optimizations-common.toml"
+    cfg_dst = NEW / "config/collections_of_optimizations-common.toml"
+    if not cfg_dst.exists():
+        # Файла нет (свежая сборка) — берём наш: дефолты + preSwapTicks = false
+        copy(cfg_src, cfg_dst)
+    else:
+        # Файл есть — настройки игрока не трогаем, правим только одну строку.
+        text = cfg_dst.read_text(encoding="utf-8", errors="replace")
+        if re.search(r"^\s*preSwapTicks\s*=\s*true\s*$", text, re.M):
+            text = re.sub(r"^(\s*preSwapTicks\s*=\s*)true\s*$",
+                          r"\1false", text, flags=re.M)
+            cfg_dst.write_text(text, encoding="utf-8")
+            print(f"  {cfg_dst.name}: preSwapTicks -> false")
+        elif re.search(r"^\s*preSwapTicks\s*=", text, re.M):
+            print(f"  {cfg_dst.name}: preSwapTicks уже false — не трогаем")
+        else:
+            print(f"  ВНИМАНИЕ: в {cfg_dst.name} нет ключа preSwapTicks — "
+                  f"скопируй конфиг из архива вручную")
     print("options.txt:")
     fix_options()
     print("\nготово. Для видимости изменений нужен ПЕРЕЗАПУСК клиента.")

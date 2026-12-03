@@ -26,19 +26,26 @@
 * `zz_linggango_ru.zip` — ресурспак с переводом, если ставишь по частям;
 * `zz_linggango_font.zip` — фикс шрифта (кириллица), нужен в сборке 6.6.7.
 
-**2. Распакуй в папку сборки** — ту, где лежат `mods`, `config`, `resourcepacks`:
+**2. Распакуй в папку сборки** — ту, где лежат `mods`, `config`, `resourcepacks`.
+Обёртки нет: содержимое архива ложится прямо в папку сборки.
 
 ```bash
 unzip linggango-ru-v6.6.7.zip -d "/путь/к/папке/сборки"
 ```
 
-**3. Проверь три пункта**
+Внутри архива: `README.md` (коротко о версии), `УСТАНОВКА.md` (гайд),
+`install.sh` (установка одной командой), `resourcepacks/`, `kubejs/`, `mods/`,
+`datapacks/` и `config/` — с переведёнными квестами и конфигом
+`collections_of_optimizations-common.toml`, в котором выключен краш на старте.
+
+**3. Проверь четыре пункта**
 
 | Что | Где |
 |---|---|
 | `lang:ru_ru` | `options.txt` |
 | `file/zz_linggango_ru.zip` — **последний** в списке ресурспаков | `options.txt`, `config/linggango-resourcepacks.toml` |
 | `file/zz_linggango_font.zip` — **первым** в списке ресурспаков | `options.txt` |
+| `preSwapTicks = false` | `config/collections_of_optimizations-common.toml` (иначе краш на старте) |
 
 Порядок важен, и в 1.20.1 он разный для разных файлов:
 
@@ -158,7 +165,9 @@ install/                    ← копируется в корень инста�
 ├── kubejs/                ← переводчик подсказок и правки
 ├── mods/zz_linggango_ru_books.jar        ← необязательный
 ├── datapacks/zz_linggango_ru_books/
-└── config/ftbquests/quests/              ← 187 переведённых .snbt
+└── config/
+    ├── ftbquests/quests/                ← 187 переведённых .snbt
+    └── collections_of_optimizations-common.toml  ← фикс краша на старте
 
 data/      ← словари «английский → русский»
 docs/      ← установка и отчёты
