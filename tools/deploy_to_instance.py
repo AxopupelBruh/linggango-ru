@@ -53,7 +53,16 @@ def copy(src: Path, dst: Path) -> bool:
 
 
 def fix_options() -> None:
-    """options.txt: язык ru_ru, наш пак, и только те ресурспаки, что есть на диске."""
+    """options.txt: язык ru_ru, наш пак, и только те ресурспаки, что есть на диске.
+
+    Список берём из старого инстанса (там автор включил свои паки), отбрасываем
+    файлы, которых в новой сборке больше нет, и добавляем паки, приехавшие
+    вместе с новой сборкой. Наш пак — последним: в 1.20.1 lang-файлы всех
+    паков сливаются в одну карту, и побеждает пак, загруженный последним.
+
+    Остальные настройки берём из файла инстанса, а не из старого: иначе мы бы
+    затирали то, что игрок поменял уже в новой сборке.
+    """
     src = OLD / "options.txt"
     dst = NEW / "options.txt"
     if not src.exists():
@@ -61,9 +70,10 @@ def fix_options() -> None:
         dst.write_text("lang:ru_ru\nresourcePacks:[\"file/" + PACK_NAME + "\"]\n",
                        encoding="utf-8")
         return
-    text = src.read_text(encoding="utf-8")
 
-    m = re.search(r"^resourcePacks:(\[.*\])$", text, re.M)
+    # 1. Референсный список — из старого инстанса.
+    old_text = src.read_text(encoding="utf-8")
+    m = re.search(r"^resourcePacks:(\[.*\])$", old_text, re.M)
     packs: list[str] = []
     if m:
         try:
@@ -84,11 +94,24 @@ def fix_options() -> None:
         else:
             kept.append(p)
 
-    if f"file/{PACK_NAME}" not in kept:
-        kept.append(f"file/{PACK_NAME}")
+    # 2. Паки, которые приехали с новой сборкой и в старом списке не было.
+    known = {p[len("file/"):] for p in packs if p.startswith("file/")}
+    added: list[str] = []
+    for z in sorted(rp_dir.glob("*.zip")):
+        if z.name not in known and z.name != PACK_NAME:
+            kept.append(f"file/{z.name}")
+            added.append(z.name)
 
+    # 3. Наш пак — последним.
+    our = f"file/{PACK_NAME}"
+    if our in kept:
+        kept.remove(our)
+    kept.append(our)
+
+    # 4. Пишем в файл инстанса, сохраняя его остальные настройки.
+    base = dst.read_text(encoding="utf-8") if dst.exists() else old_text
     lines = []
-    for line in text.splitlines():
+    for line in base.splitlines():
         if line.startswith("resourcePacks:"):
             lines.append("resourcePacks:" + json.dumps(kept, ensure_ascii=False))
         elif line.startswith("lang:"):
@@ -101,9 +124,14 @@ def fix_options() -> None:
         lines.append("resourcePacks:" + json.dumps(kept, ensure_ascii=False))
 
     dst.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"  {dst}: ресурспаков {len(packs)} → {len(kept)} (удалено отсутствующих: {len(dropped)})")
+    print(f"  {dst}: ресурспаков в списке {len(kept)} "
+          f"(удалено отсутствующих: {len(dropped)}, добавлено из новой сборки: {len(added)})")
     if dropped:
         print(f"    нет на диске: {', '.join(dropped[:8])}{' …' if len(dropped) > 8 else ''}")
+    if added:
+        print(f"    добавлены: {', '.join(added)}")
+    print(f"    наш пак последний: {kept[-1] == our}")
+
 
 
 def main() -> int:
