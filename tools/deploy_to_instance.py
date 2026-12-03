@@ -26,6 +26,9 @@ OLD = Path("/home/ax/.local/share/gdlauncher_carbon/data/instances/Linggango/ins
 NEW = Path("/home/ax/.local/share/gdlauncher_carbon/data/instances/Linggango1/instance")
 
 PACK_NAME = "zz_linggango_ru.zip"
+# Пак с исправленным шрифтом: шрифт в 1.20.1 берёт первый пак в списке,
+# lang-файлы — последний, поэтому это отдельный пак (см. build_font_fix.py).
+FONT_PACK_NAME = "zz_linggango_font.zip"
 # Пак и тултип-скрипт собираются ПРЯМО в инстанс (build_resourcepack.py и
 # build_tooltip_script.py). Копировать их отсюда нельзя — затрём свежую сборку
 # старой из репозитория. Поэтому тут только проверка, а копия — как запасной
@@ -55,10 +58,13 @@ def copy(src: Path, dst: Path) -> bool:
 def fix_options() -> None:
     """options.txt: язык ru_ru, наш пак, и только те ресурспаки, что есть на диске.
 
-    Список берём из старого инстанса (там автор включил свои паки), отбрасываем
-    файлы, которых в новой сборке больше нет, и добавляем паки, приехавшие
-    вместе с новой сборкой. Наш пак — последним: в 1.20.1 lang-файлы всех
-    паков сливаются в одну карту, и побеждает пак, загруженный последним.
+    Список берём из самого инстанса, если игрок его уже настроил — его выбор
+    не трогаем. Если списка нет (свежая сборка), берём его из старого инстанса
+    (там автор включил свои паки), отбрасываем файлы, которых в новой сборке
+    больше нет, и добавляем паки, приехавшие вместе с новой сборкой.
+
+    Наш пак — последним: в 1.20.1 lang-файлы всех паков сливаются в одну
+    карту, и побеждает пак, загруженный последним.
 
     Остальные настройки берём из файла инстанса, а не из старого: иначе мы бы
     затирали то, что игрок поменял уже в новой сборке.
@@ -71,15 +77,24 @@ def fix_options() -> None:
                        encoding="utf-8")
         return
 
-    # 1. Референсный список — из старого инстанса.
     old_text = src.read_text(encoding="utf-8")
-    m = re.search(r"^resourcePacks:(\[.*\])$", old_text, re.M)
-    packs: list[str] = []
-    if m:
+    base_text = dst.read_text(encoding="utf-8") if dst.exists() else old_text
+
+    def parse_list(text: str) -> list[str]:
+        m = re.search(r"^resourcePacks:(\[.*\])$", text, re.M)
+        if not m:
+            return []
         try:
-            packs = json.loads(m.group(1))
+            return json.loads(m.group(1))
         except Exception:
-            packs = re.findall(r'"([^"]+)"', m.group(1))
+            return re.findall(r'"([^"]+)"', m.group(1))
+
+    # 1. Список игрока важнее списка старого инстанса.
+    own = parse_list(base_text)
+    packs = own
+    from_player = bool(own)
+    if not packs:
+        packs = parse_list(old_text)
 
     rp_dir = NEW / "resourcepacks"
     kept: list[str] = []
@@ -94,19 +109,30 @@ def fix_options() -> None:
         else:
             kept.append(p)
 
-    # 2. Паки, которые приехали с новой сборкой и в старом списке не было.
+    # 2. Паки, которые приехали с новой сборкой. Если список свой (игрок его
+    #    настроил сам) — не добавляем ничего лишнего.
     known = {p[len("file/"):] for p in packs if p.startswith("file/")}
     added: list[str] = []
-    for z in sorted(rp_dir.glob("*.zip")):
-        if z.name not in known and z.name != PACK_NAME:
-            kept.append(f"file/{z.name}")
-            added.append(z.name)
+    if not from_player:
+        for z in sorted(rp_dir.glob("*.zip")):
+            if z.name not in known and z.name != PACK_NAME:
+                kept.append(f"file/{z.name}")
+                added.append(z.name)
 
     # 3. Наш пак — последним.
     our = f"file/{PACK_NAME}"
     if our in kept:
         kept.remove(our)
     kept.append(our)
+
+    # 3a. Пак с исправленным шрифтом — первым: в 1.20.1 файл шрифта берёт
+    #     первый пак в списке, а lang-файлы — последний. Поэтому шрифт и
+    #     перевод живут в разных паках и стоят по разные стороны списка.
+    font_pack = f"file/{FONT_PACK_NAME}"
+    if (rp_dir / FONT_PACK_NAME).exists():
+        if font_pack in kept:
+            kept.remove(font_pack)
+        kept.insert(0, font_pack)
 
     # 4. Пишем в файл инстанса, сохраняя его остальные настройки.
     base = dst.read_text(encoding="utf-8") if dst.exists() else old_text
@@ -144,15 +170,27 @@ def main() -> int:
         print(f"  {PACK_IN_INSTANCE}  ({PACK_IN_INSTANCE.stat().st_size // 1024} КБ) — собран на месте")
     else:
         copy(PACK_SRC, PACK_IN_INSTANCE)
-    print("KubeJS-переводчик подсказок:")
-    if SCRIPT_IN_INSTANCE.exists():
-        print(f"  {SCRIPT_IN_INSTANCE}  ({SCRIPT_IN_INSTANCE.stat().st_size // 1024} КБ) — собран на месте")
+    print("пак с исправленным шрифтом:")
+    font_src = REPO / "install/resourcepacks" / FONT_PACK_NAME
+    if font_src.exists():
+        copy(font_src, NEW / "resourcepacks" / FONT_PACK_NAME)
     else:
-        copy(SCRIPT_SRC, SCRIPT_IN_INSTANCE)
+        print(f"  НЕТ {font_src}")
+    print("KubeJS-скрипты:")
+    # Ставим все файлы из install/kubejs: кроме нашего переводчика подсказок
+    # туда входят переведённые версии скриптов автора сборки
+    # (ars-nouveau-ponders.js, tooltip_additions.js) — их нельзя оставлять
+    # английскими.
+    for src_js in sorted((REPO / "install/kubejs").rglob("*.js")):
+        rel = src_js.relative_to(REPO / "install/kubejs")
+        dst_js = NEW / "kubejs" / rel
+        dst_js.parent.mkdir(parents=True, exist_ok=True)
+        changed = "новый" if not dst_js.exists() else (
+            "заменён" if dst_js.read_bytes() != src_js.read_bytes() else "актуален")
+        copy(src_js, dst_js)
+        print(f"  {changed}: kubejs/{rel}")
     print("jar с книгами:")
     copy(BOOKS_JAR, NEW / "mods/zz_linggango_ru_books.jar")
-    print("KubeJS-перевод книги «Measure of Stone»:")
-    copy(MEASURE_SCRIPT, NEW / "kubejs/server_scripts/ru_measure_of_stone.js")
     print("датапак с книгами:")
     dst = NEW / "datapacks/zz_linggango_ru_books"
     if BOOKS_PACK.exists():
@@ -166,7 +204,6 @@ def main() -> int:
     fix_options()
     print("\nготово. Для видимости изменений нужен ПЕРЕЗАПУСК клиента.")
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())
