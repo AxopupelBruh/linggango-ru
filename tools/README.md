@@ -48,7 +48,7 @@ python3 audit_terms.py                       # разнобой терминов
 
 # 6. публикация
 python3 publish_release.py --push            # собрать и залить репозиторий
-python3 build_release_archive.py             # → release/linggango-ru-v6.7.0.zip
+python3 build_release_archive.py             # → release/linggango-ru-v6.6.7.zip
 ```
 
 ## Обновление под новую сборку

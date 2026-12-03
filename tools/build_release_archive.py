@@ -2,7 +2,7 @@
 
 Архив распаковывается прямо в папку инстанса сборки:
 
-    linggango-ru-v6.7.0.zip
+    linggango-ru-v6.6.7.zip
     └── linggango-ru/
         ├── УСТАНОВКА.md
         ├── install.sh
@@ -15,8 +15,8 @@
 
 Запуск:
 
-    python3 build_release_archive.py                # → release/linggango-ru-v6.7.0.zip
-    python3 build_release_archive.py --version 6.7.0 --build V6.7.0cf
+    python3 build_release_archive.py                # → release/linggango-ru-v6.6.7.zip
+    python3 build_release_archive.py --version 6.6.7 --build V6.6.7
 """
 from __future__ import annotations
 
@@ -31,8 +31,8 @@ REPO = HERE.parent
 INSTALL = REPO / "install"
 OUT_DIR = REPO / "release"
 
-DEFAULT_VERSION = "6.7.0"
-DEFAULT_BUILD = "V6.7.0cf"
+DEFAULT_VERSION = "6.6.7"
+DEFAULT_BUILD = "V6.6.7"
 
 INSTALL_SH = """#!/usr/bin/env bash
 # Установка русского перевода Linggango в папку инстанса сборки.
