@@ -17,7 +17,9 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 WS = Path(__file__).resolve().parent
@@ -55,6 +57,58 @@ def copy(src: Path, dst: Path) -> bool:
     return True
 
 
+def _parse_list(text: str) -> list[str]:
+    m = re.search(r"^resourcePacks:(\[.*\])$", text, re.M)
+    if not m:
+        return []
+    try:
+        return json.loads(m.group(1))
+    except Exception:
+        return re.findall(r'"([^"]+)"', m.group(1))
+
+
+def client_running() -> bool:
+    """Запущен ли клиент? Он перезаписывает options.txt своим состоянием
+    при выходе — и может затереть наш список ресурспаков."""
+    try:
+        out = subprocess.run(["pgrep", "-af", "java"], capture_output=True,
+                             text=True, timeout=5).stdout
+    except Exception:
+        return False
+    return any(("linggango" in line.lower() or "minecraft" in line.lower())
+               for line in out.splitlines())
+
+
+def backup_options(dst: Path) -> list[Path]:
+    """Сохраняем снимок options.txt перед записью.
+
+    Держим последние 5 снимков ``options.txt.bak-<время>`` — для отката руками.
+    """
+    made: list[Path] = []
+    if not dst.exists():
+        return made
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    bak = dst.with_name(f"options.txt.bak-{stamp}")
+    shutil.copy2(dst, bak)
+    made.append(bak)
+    olds = sorted(dst.parent.glob("options.txt.bak-*"))
+    for extra in olds[:-5]:
+        extra.unlink()
+    return made
+
+
+def refresh_best(dst: Path) -> None:
+    """``options.txt.linggango.bak`` — снимок, где список ресурспаков самый
+    полный. Он же — источник правды, если текущий файл вдруг схлопнулся
+    (такое уже случалось: 28 записей -> 2, файл переписывал запущенный клиент)."""
+    best = dst.with_name("options.txt.linggango.bak")
+    cur = len(_parse_list(dst.read_text(encoding="utf-8", errors="replace")))
+    old_best = len(_parse_list(best.read_text(encoding="utf-8", errors="replace"))) \
+        if best.exists() else 0
+    if cur >= old_best:
+        shutil.copy2(dst, best)
+
+
 def fix_options() -> None:
     """options.txt: язык ru_ru, наш пак, и только те ресурспаки, что есть на диске.
 
@@ -68,6 +122,11 @@ def fix_options() -> None:
 
     Остальные настройки берём из файла инстанса, а не из старого: иначе мы бы
     затирали то, что игрок поменял уже в новой сборке.
+
+    Страховка от потери записей: перед записью делаются бэкапы, а за основу
+    берётся самый полный список, который мы вообще видели (текущий файл,
+    старый инстанс или бэкап). Если после сборки списка записей стало меньше,
+    чем было, — об этом печатается предупреждение.
     """
     src = OLD / "options.txt"
     dst = NEW / "options.txt"
@@ -77,24 +136,37 @@ def fix_options() -> None:
                        encoding="utf-8")
         return
 
-    old_text = src.read_text(encoding="utf-8")
-    base_text = dst.read_text(encoding="utf-8") if dst.exists() else old_text
+    old_text = src.read_text(encoding="utf-8", errors="replace")
+    base_text = dst.read_text(encoding="utf-8", errors="replace") if dst.exists() else old_text
 
-    def parse_list(text: str) -> list[str]:
-        m = re.search(r"^resourcePacks:(\[.*\])$", text, re.M)
-        if not m:
-            return []
-        try:
-            return json.loads(m.group(1))
-        except Exception:
-            return re.findall(r'"([^"]+)"', m.group(1))
+    # 0. Собираем все известные списки и берём самый полный.
+    #    Списки игрока (текущий файл и его бэкапы) важнее списка старого
+    #    инстанса: к старой сборке это вообще другой мир.
+    player_lists: list[tuple[str, list[str]]] = [
+        ("текущий options.txt", _parse_list(base_text)),
+    ]
+    best_bak = dst.with_name("options.txt.linggango.bak")
+    if best_bak.exists():
+        player_lists.append(
+            ("бэкап options.txt.linggango.bak",
+             _parse_list(best_bak.read_text(encoding="utf-8", errors="replace"))))
+    for extra in sorted(dst.parent.glob("options.txt.bak-*")):
+        player_lists.append(
+            (extra.name,
+             _parse_list(extra.read_text(encoding="utf-8", errors="replace"))))
+    old_list = _parse_list(old_text)
 
-    # 1. Список игрока важнее списка старого инстанса.
-    own = parse_list(base_text)
-    packs = own
-    from_player = bool(own)
+    source, packs = max(player_lists, key=lambda c: len(c[1]))
+    from_player = True
     if not packs:
-        packs = parse_list(old_text)
+        # Списка игрока нет вообще — берём авторский из старого инстанса.
+        source, packs = "старый инстанс", old_list
+        from_player = False
+    cur_len = len(_parse_list(base_text))
+    if cur_len != len(packs):
+        print(f"  ВНИМАНИЕ: список ресурспаков в текущем options.txt короче, чем в "
+              f"«{source}» ({cur_len} -> {len(packs)}). "
+              f"Берём самый полный известный список.")
 
     rp_dir = NEW / "resourcepacks"
     kept: list[str] = []
@@ -135,7 +207,7 @@ def fix_options() -> None:
         kept.insert(0, font_pack)
 
     # 4. Пишем в файл инстанса, сохраняя его остальные настройки.
-    base = dst.read_text(encoding="utf-8") if dst.exists() else old_text
+    base = dst.read_text(encoding="utf-8", errors="replace") if dst.exists() else old_text
     lines = []
     for line in base.splitlines():
         if line.startswith("resourcePacks:"):
@@ -149,7 +221,12 @@ def fix_options() -> None:
     if not any(l.startswith("resourcePacks:") for l in lines):
         lines.append("resourcePacks:" + json.dumps(kept, ensure_ascii=False))
 
+    # 4a. Бэкап ДО записи — чтобы список можно было вернуть руками.
+    for bak in backup_options(dst):
+        print(f"  бэкап: {bak.name}")
+
     dst.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    refresh_best(dst)
     print(f"  {dst}: ресурспаков в списке {len(kept)} "
           f"(удалено отсутствующих: {len(dropped)}, добавлено из новой сборки: {len(added)})")
     if dropped:
@@ -158,6 +235,20 @@ def fix_options() -> None:
         print(f"    добавлены: {', '.join(added)}")
     print(f"    наш пак последний: {kept[-1] == our}")
 
+    # 5. Предупреждение о потере записей: если что-то из списков игрока
+    #    пропало — значит список потерял часть паков. Список старого инстанса
+    #    здесь не считаем: там просто паки, которых в новой сборке нет.
+    known_all = {p for _, lst in player_lists for p in lst}
+    lost = sorted(known_all - set(kept))
+    real_lost = [p for p in lost if p not in {f"file/{d}" for d in dropped}]
+    if real_lost:
+        print(f"  ВНИМАНИЕ: потеряно записей списка ресурспаков: {len(real_lost)}")
+        for p in real_lost[:10]:
+            print(f"    — {p}")
+    if client_running():
+        print("  ВНИМАНИЕ: клиент запущен — он перезапишет options.txt при выходе "
+              "и может затереть список. Перезапусти игру перед деплоем или "
+              "проверь список после выхода.")
 
 
 def main() -> int:

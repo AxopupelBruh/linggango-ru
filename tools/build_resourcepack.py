@@ -806,13 +806,67 @@ def _enabled_packs() -> list[str]:
     return out
 
 
+#: ванильные ассеты клиента: там лежат текстуры шрифта (nonlatin_european.png
+#: и прочие), на них ссылаются провайдеры из include/default.json
+VANILLA_ASSETS_JARS = [
+    Path("/home/ax/.local/share/PrismLauncher/libraries/net/minecraft/client/"
+         "1.20.1-20230612.114412/client-1.20.1-20230612.114412-extra.jar"),
+]
+
+
+def _texture_ids(enabled: list[str]) -> set[str]:
+    """Какие текстуры реально есть: идентификаторы вида "ns:path".
+
+    Провайдер шрифта, ссылающийся на несуществующий файл, игра
+    отбрасывает с предупреждением "Failed to load builder ... rejecting",
+    и на его месте рисуется пустота. Например, иконки из старых сборок
+    ссылаются на minecraft:gui/icons/*.png — в 1.20.1 такого пути нет.
+    """
+    ids: set[str] = set()
+
+    def scan(zf: zipfile.ZipFile) -> None:
+        for n in zf.namelist():
+            if not n.startswith("assets/") or not n.endswith(".png"):
+                continue
+            rest = n[len("assets/"):]
+            ns, _, path = rest.partition("/")
+            if path.startswith("textures/"):
+                ids.add(f"{ns}:{path[len('textures/'):]}")
+
+    jars = list(MODS.glob("*.jar")) + [p for p in VANILLA_ASSETS_JARS if p.exists()]
+    for jar in jars:
+        try:
+            with zipfile.ZipFile(jar) as zf:
+                scan(zf)
+        except Exception:
+            continue
+    packdir = ROOT / "resourcepacks"
+    if packdir.is_dir():
+        for f in sorted(packdir.glob("*.zip")):
+            if f.name not in enabled:
+                continue
+            try:
+                with zipfile.ZipFile(f) as zf:
+                    scan(zf)
+            except Exception:
+                continue
+    return ids
+
+
 def build_default_font(out: Path) -> int:
     """Кладёт в пак объединённый default.json со всеми иконками.
 
+    Провайдеры, ссылающиеся на несуществующие текстуры, отбрасываются:
+    игра пишет про них "Failed to load builder ... rejecting" и рисует на
+    их месте пустоту.
+
     Возвращает число добавленных bitmap-провайдеров.
     """
+    enabled = _enabled_packs()
+    available = _texture_ids(enabled)
     providers: list[dict] = []
     seen_chars: set[str] = set()
+    missing: list[str] = []
 
     def add_from(path: Path) -> None:
         try:
@@ -828,6 +882,10 @@ def build_default_font(out: Path) -> int:
         for prov in data.get("providers", []):
             if prov.get("type") != "bitmap":
                 continue
+            tex = prov.get("file")
+            if tex and tex not in available:
+                missing.append(tex)
+                continue
             chars = prov.get("chars")
             chars = "".join(chars) if isinstance(chars, list) else chars
             if not chars or any(c in seen_chars for c in chars):
@@ -836,7 +894,6 @@ def build_default_font(out: Path) -> int:
             providers.append(prov)
 
     # 1) ресурспаки (только включённые — иначе будут битые ссылки на текстуры)
-    enabled = _enabled_packs()
     packdir = ROOT / "resourcepacks"
     if packdir.is_dir():
         for f in sorted(packdir.glob("*.zip")):
@@ -847,6 +904,8 @@ def build_default_font(out: Path) -> int:
     for jar in sorted(MODS.glob("*.jar")):
         add_from(jar)
 
+    if missing:
+        print(f"  иконок с несуществующими текстурами отброшено: {len(missing)}")
     if not providers:
         return 0
 
@@ -956,8 +1015,10 @@ def main():
 
     write_pack_mcmeta(stage)
 
-    # Иконки шрифтов: наш пак последний, поэтому его default.json — итоговый.
-    # Без этого иконки brutality/simplyswords/bbb в игре — квадраты.
+    # Иконки шрифтов: файл шрифта берёт ПЕРВЫЙ пак в списке, поэтому
+    # итоговый default.json лежит в отдельном паке zz_linggango_font.zip
+    # (ставится первым). Этот файл — страховка на случай, если наш пак
+    # окажется первым: текст + иконки модов, но без битых ссылок.
     font_providers = build_default_font(stage)
     print(f"иконок в шрифте: {font_providers} провайдеров")
 
